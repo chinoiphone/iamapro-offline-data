@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Rutas de Cuba para IAmapro (Valhalla 3.8.3, la versión que lee la app) con
+# Rutas de Cuba para IAmapro (Valhalla 3.6.3, la misma versión del motor de la
+# app: con las de 3.8.3 la app contaba mal las salidas de casi todas las
+# rotondas, «segunda» en la de Cojímar, la de Villa Panamericana…) con
 # el OpenStreetMap de hoy. Los datos de rutas de agosto de 2026 tenían calles
 # con el sentido único al revés o de una vía siendo de doble vía (San Pedro y
 # Lombillo, en el Cerro), y la ruta daba la vuelta a la manzana en vez de
@@ -11,7 +13,7 @@ set -euo pipefail
 
 WORK="${WORK:-$PWD/work/cuba-routing}"
 OUT="${OUT:-$PWD/out/cuba-routing}"
-VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.8.3"
+VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.6.3"
 BBOX="-85.2,19.5,-73.8,23.4"
 mkdir -p "$WORK" "$OUT"
 
