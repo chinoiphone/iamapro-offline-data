@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Rutas de Cuba para IAmapro (Valhalla 3.8.3, la versión que lee la app) con
+# el OpenStreetMap de hoy. Los datos de rutas de agosto de 2026 tenían calles
+# con el sentido único al revés o de una vía siendo de doble vía (San Pedro y
+# Lombillo, en el Cerro), y la ruta daba la vuelta a la manzana en vez de
+# seguir recto.
+# Toma Centroamérica de Geofabrik y la recorta a los límites del paquete
+# cuba-core: así entra toda la isla con la base naval de Guantánamo.
+# Uso: build_cuba_routing.sh   (deja out/cuba-routing/valhalla_tiles.tar)
+set -euo pipefail
+
+WORK="${WORK:-$PWD/work/cuba-routing}"
+OUT="${OUT:-$PWD/out/cuba-routing}"
+VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.8.3"
+BBOX="-85.2,19.5,-73.8,23.4"
+mkdir -p "$WORK" "$OUT"
+
+echo "::group::Descargar Centroamérica de Geofabrik"
+curl -fL --retry 5 --retry-delay 20 -o "$WORK/region.osm.pbf" \
+  "https://download.geofabrik.de/central-america-latest.osm.pbf"
+ls -la "$WORK/region.osm.pbf"
+echo "::endgroup::"
+
+echo "::group::Recortar Cuba"
+osmium extract -b "$BBOX" -s smart "$WORK/region.osm.pbf" -o "$WORK/cuba.osm.pbf" --overwrite
+osmium fileinfo -g header.option.osmosis_replication_timestamp "$WORK/region.osm.pbf" \
+  > "$OUT/osm-fecha.txt" || date -u +%FT%TZ > "$OUT/osm-fecha.txt"
+rm -f "$WORK/region.osm.pbf"
+ls -la "$WORK/cuba.osm.pbf"
+echo "OSM de: $(cat "$OUT/osm-fecha.txt")"
+echo "::endgroup::"
+
+echo "::group::Rutas (Valhalla)"
+mkdir -p "$WORK/valhalla_tiles"
+docker run --rm -v "$WORK":/data -w /data "$VALHALLA_IMAGE" bash -c '
+  set -e
+  valhalla_build_config \
+    --mjolnir-tile-dir /data/valhalla_tiles \
+    --mjolnir-tile-extract /data/valhalla_tiles.tar \
+    --mjolnir-timezone /data/valhalla_tiles/timezones.sqlite \
+    --mjolnir-admin /data/valhalla_tiles/admins.sqlite \
+    --mjolnir-concurrency "$(nproc)" > /data/valhalla.json
+  valhalla_build_timezones > /data/valhalla_tiles/timezones.sqlite || echo "sin husos horarios"
+  valhalla_build_admins -c /data/valhalla.json /data/cuba.osm.pbf || echo "sin admins"
+  valhalla_build_tiles -c /data/valhalla.json /data/cuba.osm.pbf
+  valhalla_build_extract -c /data/valhalla.json -v
+'
+sudo rm -rf "$WORK/valhalla_tiles"
+cp "$WORK/valhalla_tiles.tar" "$OUT/valhalla_tiles.tar"
+(cd "$OUT" && sha256sum valhalla_tiles.tar > valhalla_tiles.tar.sha256)
+ls -la "$OUT"
+echo "::endgroup::"

@@ -1,0 +1,26 @@
+name: Rutas de Cuba (Valhalla)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herramientas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+      - name: Construir las rutas de Cuba
+        run: bash scripts/build_cuba_routing.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cuba-routing
+          path: out/cuba-routing/
+          retention-days: 7
+          compression-level: 0
