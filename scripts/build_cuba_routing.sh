@@ -16,7 +16,8 @@ BBOX="-85.2,19.5,-73.8,23.4"
 mkdir -p "$WORK" "$OUT"
 
 echo "::group::Descargar Centroamérica de Geofabrik"
-curl -fL --retry 5 --retry-delay 20 -o "$WORK/region.osm.pbf" \
+# Grande (cientos de MB): si se corta, sigue desde donde iba.
+curl -fL --retry 8 --retry-delay 20 --retry-all-errors -C - -o "$WORK/region.osm.pbf" \
   "https://download.geofabrik.de/central-america-latest.osm.pbf"
 ls -la "$WORK/region.osm.pbf"
 echo "::endgroup::"
