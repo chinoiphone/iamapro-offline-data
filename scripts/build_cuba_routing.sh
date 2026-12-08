@@ -17,10 +17,16 @@ VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.6.3"
 BBOX="-85.2,19.5,-73.8,23.4"
 mkdir -p "$WORK" "$OUT"
 
-echo "::group::Descargar Centroamérica de Geofabrik"
-# Grande (cientos de MB): si se corta, sigue desde donde iba.
-curl -fL --retry 8 --retry-delay 20 --retry-all-errors -C - -o "$WORK/region.osm.pbf" \
-  "https://download.geofabrik.de/central-america-latest.osm.pbf"
+echo "::group::Descargar Centroamérica (Geofabrik u OpenStreetMap Francia)"
+# Grande (cientos de MB): si se corta, sigue desde donde iba. Geofabrik a
+# veces no deja conectar a las máquinas de GitHub (8 dic, «curl: (7)»):
+# entonces, el mismo recorte de OpenStreetMap Francia.
+if ! curl -fL --retry 2 --retry-delay 10 --retry-all-errors -C - -o "$WORK/region.osm.pbf" \
+  "https://download.geofabrik.de/central-america-latest.osm.pbf"; then
+  rm -f "$WORK/region.osm.pbf"
+  curl -fL --retry 8 --retry-delay 20 --retry-all-errors -C - -o "$WORK/region.osm.pbf" \
+    "https://download.openstreetmap.fr/extracts/central-america.osm.pbf"
+fi
 ls -la "$WORK/region.osm.pbf"
 echo "::endgroup::"
 
