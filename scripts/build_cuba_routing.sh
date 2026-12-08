@@ -8,7 +8,7 @@
 # seguir recto.
 # Toma Centroamérica de Geofabrik y la recorta a los límites del paquete
 # cuba-core: así entra toda la isla con la base naval de Guantánamo.
-# Uso: build_cuba_routing.sh   (deja out/cuba-routing/valhalla_tiles.tar)
+# Uso: build_cuba_routing.sh   (deja out/cuba-routing/valhalla_tiles.tar y semaforos.geojson)
 set -euo pipefail
 
 WORK="${WORK:-$PWD/work/cuba-routing}"
@@ -31,6 +31,16 @@ osmium fileinfo -g header.option.osmosis_replication_timestamp "$WORK/region.osm
 rm -f "$WORK/region.osm.pbf"
 ls -la "$WORK/cuba.osm.pbf"
 echo "OSM de: $(cat "$OUT/osm-fecha.txt")"
+echo "::endgroup::"
+
+echo "::group::Semáforos (para el mapa)"
+# Todos los semáforos de Cuba que tiene OpenStreetMap (ODbL), base naval de
+# Guantánamo incluida: el mapa de IAmapro los dibuja (usuario, 7 dic: «que
+# salgan todos los semáforos en el mapa, todos los que existen en toda Cuba»).
+osmium tags-filter "$WORK/cuba.osm.pbf" n/highway=traffic_signals n/crossing=traffic_signals \
+  -o "$WORK/semaforos.osm.pbf" --overwrite
+osmium export "$WORK/semaforos.osm.pbf" -f geojson -o "$OUT/semaforos.geojson" --overwrite
+echo "semáforos: $(grep -o '"Point"' "$OUT/semaforos.geojson" | wc -l)"
 echo "::endgroup::"
 
 echo "::group::Rutas (Valhalla)"
