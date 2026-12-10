@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Rutas de Cuba para IAmapro (Valhalla 3.6.3, la misma versión del motor de la
-# app: con las de 3.8.3 la app contaba mal las salidas de casi todas las
-# rotondas, «segunda» en la de Cojímar, la de Villa Panamericana…) con
-# el OpenStreetMap de hoy. Los datos de rutas de agosto de 2026 tenían calles
-# con el sentido único al revés o de una vía siendo de doble vía (San Pedro y
+# app) con el OpenStreetMap de hoy. Sin la base de países (admins): con ella
+# todo lo que caía fuera de sus polígonos quedaba «se maneja por la
+# izquierda» (toda Cuba en el recorte, y la base naval de Guantánamo), y el
+# motor contaba las salidas de las rotondas por el lado equivocado: «segunda
+# salida» en todas (Cojímar, Villa Panamericana, el Obelisco…). Sin ella cada
+# calle trae su lado (derecha), como los datos de agosto.
+# Los datos de rutas de agosto de 2026 tenían calles con el sentido único al
+# revés o de una vía siendo de doble vía (San Pedro y
 # Lombillo, en el Cerro), y la ruta daba la vuelta a la manzana en vez de
 # seguir recto.
 # Toma Centroamérica de Geofabrik y la recorta a los límites del paquete
@@ -57,10 +61,9 @@ docker run --rm -v "$WORK":/data -w /data "$VALHALLA_IMAGE" bash -c '
     --mjolnir-tile-dir /data/valhalla_tiles \
     --mjolnir-tile-extract /data/valhalla_tiles.tar \
     --mjolnir-timezone /data/valhalla_tiles/timezones.sqlite \
-    --mjolnir-admin /data/valhalla_tiles/admins.sqlite \
+    --mjolnir-admin "" \
     --mjolnir-concurrency "$(nproc)" > /data/valhalla.json
   valhalla_build_timezones > /data/valhalla_tiles/timezones.sqlite || echo "sin husos horarios"
-  valhalla_build_admins -c /data/valhalla.json /data/cuba.osm.pbf || echo "sin admins"
   valhalla_build_tiles -c /data/valhalla.json /data/cuba.osm.pbf
   valhalla_build_extract -c /data/valhalla.json -v
 '
