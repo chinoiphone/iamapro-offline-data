@@ -5,7 +5,10 @@
 # izquierda» (toda Cuba en el recorte, y la base naval de Guantánamo), y el
 # motor contaba las salidas de las rotondas por el lado equivocado: «segunda
 # salida» en todas (Cojímar, Villa Panamericana, el Obelisco…). Sin ella cada
-# calle trae su lado (derecha), como los datos de agosto.
+# calle trae su lado (derecha), como los datos de agosto. No basta con no dar
+# el archivo: hay que poner use_admin_db en falso, o Valhalla busca el lado en
+# la base que no abrió y sale «izquierda» igual. Al final se comprueba en la
+# Rotonda de Cojímar que el motor diga «derecha».
 # Los datos de rutas de agosto de 2026 tenían calles con el sentido único al
 # revés o de una vía siendo de doble vía (San Pedro y
 # Lombillo, en el Cerro), y la ruta daba la vuelta a la manzana en vez de
@@ -62,10 +65,17 @@ docker run --rm -v "$WORK":/data -w /data "$VALHALLA_IMAGE" bash -c '
     --mjolnir-tile-extract /data/valhalla_tiles.tar \
     --mjolnir-timezone /data/valhalla_tiles/timezones.sqlite \
     --mjolnir-admin "" \
+    --mjolnir-data-processing-use-admin-db False \
     --mjolnir-concurrency "$(nproc)" > /data/valhalla.json
   valhalla_build_timezones > /data/valhalla_tiles/timezones.sqlite || echo "sin husos horarios"
   valhalla_build_tiles -c /data/valhalla.json /data/cuba.osm.pbf
   valhalla_build_extract -c /data/valhalla.json -v
+  grep -q "\"use_admin_db\": false" /data/valhalla.json || { echo "use_admin_db sigue en verdadero"; exit 1; }
+  ruta=$(valhalla_service /data/valhalla.json route "{\"locations\":[{\"lat\":23.1040,\"lon\":-82.3520},{\"lat\":23.1560,\"lon\":-82.2950}],\"costing\":\"auto\",\"format\":\"osrm\"}" 2>/dev/null || true)
+  if echo "$ruta" | grep -q "\"driving_side\":\"left\""; then
+    echo "las rutas dicen que en Cuba se maneja por la izquierda"; exit 1
+  fi
+  echo "$ruta" | grep -q "\"driving_side\":\"right\"" && echo "lado de manejo: derecha" || echo "AVISO: no se pudo comprobar el lado de manejo"
 '
 sudo rm -rf "$WORK/valhalla_tiles"
 cp "$WORK/valhalla_tiles.tar" "$OUT/valhalla_tiles.tar"
