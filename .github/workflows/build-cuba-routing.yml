@@ -2,9 +2,13 @@ name: Rutas de Cuba (Valhalla)
 
 on:
   workflow_dispatch:
+  # Cada mes (el día 2), con el OpenStreetMap del día: la app baja sola las
+  # rutas nuevas (scripts/publish_cuba_routing.sh).
+  schedule:
+    - cron: "17 6 2 * *"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -18,6 +22,10 @@ jobs:
           sudo apt-get install -y -qq osmium-tool
       - name: Construir las rutas de Cuba
         run: bash scripts/build_cuba_routing.sh
+      - name: Publicar para la app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_cuba_routing.sh
       - uses: actions/upload-artifact@v4
         with:
           name: cuba-routing

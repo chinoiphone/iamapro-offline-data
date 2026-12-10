@@ -75,7 +75,9 @@ docker run --rm -v "$WORK":/data -w /data "$VALHALLA_IMAGE" bash -c '
   if echo "$ruta" | grep -q "\"driving_side\":\"left\""; then
     echo "las rutas dicen que en Cuba se maneja por la izquierda"; exit 1
   fi
-  echo "$ruta" | grep -q "\"driving_side\":\"right\"" && echo "lado de manejo: derecha" || echo "AVISO: no se pudo comprobar el lado de manejo"
+  # La app las baja sola (publish_cuba_routing.sh): sin comprobar, no salen.
+  echo "$ruta" | grep -q "\"driving_side\":\"right\"" || { echo "no se pudo comprobar el lado de manejo"; exit 1; }
+  echo "lado de manejo: derecha"
 '
 sudo rm -rf "$WORK/valhalla_tiles"
 cp "$WORK/valhalla_tiles.tar" "$OUT/valhalla_tiles.tar"
