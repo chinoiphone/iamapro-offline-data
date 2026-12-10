@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "version": "2026.12.09",
+  "osmDate": "2026-12-09T21:20:55Z",
+  "url": "https://github.com/chinoiphone/iamapro-offline-data/releases/download/cuba-routing-2026.12.09/cuba-routing.zip",
+  "byteCount": 38687267,
+  "sha256": "53f5588548b9fcc9140ba82be3152fea5cb68b51dde4f73b70bfa81d7821581a",
+  "tarByteCount": 104734720,
+  "tarSha256": "bcb6d9add5ec0233f0cfa7aed9193b124c3390c7552bea7fa9aa22b983a44ea8",
+  "engine": "3.6.3"
+}
