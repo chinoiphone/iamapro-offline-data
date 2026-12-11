@@ -8,10 +8,15 @@ las rutas nuevas no se publican solas: este informe dice qué tramos cambiaron
 de sentido o de paso de carros entre las rutas publicadas y las nuevas, y
 alguien que conozca esas calles decide.
 
-Uso: informe_cuba_routing.py publicadas.tar nuevas.tar informe.md
+Uso: informe_cuba_routing.py publicadas.tar nuevas.tar informe.md [cambios.json]
 (lee los valhalla_tiles.tar directamente: sin Valhalla ni otras librerías)
+
+cambios.json es la lista que enseña la app en «Hay rutas nuevas» (va dentro
+de cuba-routing.json al publicar): provincia, calle, qué cambió (reversed,
+oneWay, twoWay, closed, opened) y dónde.
 """
 import collections
+import json
 import struct
 import sys
 import tarfile
@@ -98,6 +103,37 @@ def state(way):
             (False, False): "sin paso de carros"}[(way["f"], way["r"])]
 
 
+# Qué cambió, en la lista de la app (la app lo dice en su idioma).
+CHANGE_CODES = {
+    "al revés": "reversed",
+    "doble sentido → un sentido": "oneWay",
+    "sin paso de carros → un sentido": "opened",
+    "sin paso de carros → doble sentido": "opened",
+    "un sentido → doble sentido": "twoWay",
+    "un sentido → sin paso de carros": "closed",
+    "doble sentido → sin paso de carros": "closed",
+}
+# Lo que la app enseña como mucho (cuba-routing.json no debe pesar mucho).
+MAX_APP_CHANGES = 500
+
+
+def app_changes(rows):
+    """Los tramos para la app: los de una misma calle y provincia con el
+    mismo cambio van una sola vez (una calle partida en varios ways)."""
+    seen, changes = set(), []
+    for prov, name, _kind, change, way_id, (lat, lon) in rows:
+        street = "" if name == "(sin nombre)" else name
+        code = CHANGE_CODES.get(change)
+        key = (prov, street, code)
+        if code is None or (street and key in seen):
+            continue
+        seen.add(key)
+        changes.append({"province": "" if prov == "fuera de las provincias" else prov,
+                        "street": street, "change": code, "way": way_id,
+                        "lat": round(lat, 6), "lon": round(lon, 6)})
+    return changes[:MAX_APP_CHANGES]
+
+
 def province(point):
     lat, lon = point
     inside = [((n - s) * (e - w), name) for name, s, w, n, e in PROVINCES if s <= lat <= n and w <= lon <= e]
@@ -105,7 +141,7 @@ def province(point):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     old, new = read_ways(sys.argv[1]), read_ways(sys.argv[2])
     rows = []
@@ -144,6 +180,10 @@ def main():
               "cuba-correcciones.json y se vuelven a hacer."]
     with open(sys.argv[3], "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    if len(sys.argv) == 5:
+        with open(sys.argv[4], "w", encoding="utf-8") as f:
+            json.dump(app_changes(rows), f, ensure_ascii=False, indent=1)
+            f.write("\n")
     print(f"tramos que cambiaron: {len(rows)} ({dict(by_province)}); nuevos {len(added)}, quitados {len(removed)}")
 
 

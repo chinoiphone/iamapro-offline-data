@@ -43,7 +43,7 @@ jobs:
           curl -fsSL -o /tmp/publicadas.zip "$url"
           unzip -o -q /tmp/publicadas.zip -d /tmp/publicadas
           python3 scripts/informe_cuba_routing.py /tmp/publicadas/valhalla_tiles.tar \
-            out/cuba-routing/valhalla_tiles.tar out/cuba-routing/informe.md
+            out/cuba-routing/valhalla_tiles.tar out/cuba-routing/informe.md out/cuba-routing/cambios.json
           {
             echo
             echo "Construcción: ${{ github.run_id }} (OSM del $(cat out/cuba-routing/osm-fecha.txt))."

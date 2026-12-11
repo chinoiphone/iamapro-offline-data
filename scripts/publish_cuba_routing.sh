@@ -33,7 +33,19 @@ ZIP_SHA=$(sha256sum "$ZIP" | cut -d' ' -f1)
 TAR_SHA=$(sha256sum "$TAR" | cut -d' ' -f1)
 URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/cuba-routing.zip"
 
-python3 - "$OUT/cuba-routing.json" <<PY
+# La lista de calles que cambiaron, para el aviso «Hay rutas nuevas» de la
+# app. La deja el informe de la construcción; si es de antes (sin lista), se
+# hace aquí contra las rutas publicadas ahora.
+CHANGES="$OUT/cambios.json"
+if [ ! -s "$CHANGES" ]; then
+  PUBLISHED_URL="$(python3 -c "import json;print(json.load(open('cuba-routing.json'))['url'])")"
+  rm -rf /tmp/publicadas /tmp/publicadas.zip
+  curl -fsSL -o /tmp/publicadas.zip "$PUBLISHED_URL"
+  unzip -o -q /tmp/publicadas.zip -d /tmp/publicadas
+  python3 scripts/informe_cuba_routing.py /tmp/publicadas/valhalla_tiles.tar "$TAR" /tmp/informe.md "$CHANGES"
+fi
+
+python3 - "$OUT/cuba-routing.json" "$CHANGES" <<PY
 import json, sys
 json.dump({
     "schemaVersion": 1,
@@ -45,7 +57,8 @@ json.dump({
     "tarByteCount": $TAR_BYTES,
     "tarSha256": "$TAR_SHA",
     "engine": "$ENGINE",
-}, open(sys.argv[1], "w"), indent=2)
+    "changes": json.load(open(sys.argv[2], encoding="utf-8")),
+}, open(sys.argv[1], "w"), indent=2, ensure_ascii=False)
 open(sys.argv[1], "a").write("\n")
 PY
 cat "$OUT/cuba-routing.json"
