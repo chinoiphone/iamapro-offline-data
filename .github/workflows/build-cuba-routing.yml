@@ -2,6 +2,11 @@ name: Rutas de Cuba (Valhalla)
 
 on:
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar para la app al terminar (sin marcar: solo construir, para comprobarlas antes con publish-cuba-routing)"
+        type: boolean
+        default: true
   # Cada mes (el día 2), con el OpenStreetMap del día: la app baja sola las
   # rutas nuevas (scripts/publish_cuba_routing.sh).
   schedule:
@@ -20,9 +25,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q osmium==4.4.0
       - name: Construir las rutas de Cuba
+        env:
+          PY: /tmp/py/bin/python
         run: bash scripts/build_cuba_routing.sh
       - name: Publicar para la app
+        if: github.event_name == 'schedule' || inputs.publicar
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish_cuba_routing.sh

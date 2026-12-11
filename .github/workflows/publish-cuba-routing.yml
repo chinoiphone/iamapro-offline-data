@@ -1,0 +1,33 @@
+name: Publicar rutas de Cuba ya comprobadas
+
+# Publica para la app las rutas de una construcción hecha sin publicar
+# (build-cuba-routing con «publicar» sin marcar), después de comprobarlas:
+# se publica exactamente el valhalla_tiles.tar que se comprobó.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Número de la construcción (run) de «Rutas de Cuba (Valhalla)»"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cuba-routing
+          path: out/cuba-routing/
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Comprobar que es el mismo archivo
+        run: cd out/cuba-routing && sha256sum -c valhalla_tiles.tar.sha256
+      - name: Publicar para la app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_cuba_routing.sh

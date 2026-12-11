@@ -1,0 +1,40 @@
+{
+  "nota": "Sentidos de calles de Cuba confirmados por quien las maneja a diario. Se aplican sobre OpenStreetMap cada vez que se hacen las rutas (scripts/corregir_cuba.py). Si OpenStreetMap cambia una de estas calles (la parte o le cambia los nodos), las rutas no se publican hasta revisarla.",
+  "sentidos": [
+    {
+      "way": 25839418,
+      "calle": "San Pedro",
+      "tramo": "de Calzada de Ayestarán a Santa Catalina (Cerro, La Habana)",
+      "desde_nodo": 281838143,
+      "hasta_nodo": 281838358,
+      "sentido": "un sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 1377288840,
+      "calle": "San Pedro",
+      "tramo": "de Calzada de Ayestarán a Avenida Independencia (Cerro, La Habana)",
+      "desde_nodo": 281838143,
+      "hasta_nodo": 298252743,
+      "sentido": "un sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 116715853,
+      "calle": "San Pedro",
+      "tramo": "de Avenida Independencia a Panorama (Cerro, La Habana)",
+      "desde_nodo": 258797387,
+      "hasta_nodo": 1435720926,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    }
+  ],
+  "controles": [
+    {"nombre": "San Pedro, de Ayestarán hacia Santa Catalina", "desde": [23.116476, -82.383672], "hasta": [23.115056, -82.381910], "max_m": 400},
+    {"nombre": "San Pedro, de Santa Catalina hacia Ayestarán (prohibido)", "desde": [23.115056, -82.381910], "hasta": [23.116476, -82.383672], "min_m": 500},
+    {"nombre": "San Pedro, de Ayestarán hacia Independencia", "desde": [23.117324, -82.385148], "hasta": [23.117961, -82.387292], "max_m": 400},
+    {"nombre": "San Pedro, de Independencia hacia Ayestarán (prohibido)", "desde": [23.117961, -82.387292], "hasta": [23.117324, -82.385148], "min_m": 500},
+    {"nombre": "San Pedro, de Independencia hacia Panorama", "desde": [23.118459, -82.388988], "hasta": [23.119362, -82.392005], "max_m": 400},
+    {"nombre": "San Pedro, de Panorama hacia Independencia", "desde": [23.119362, -82.392005], "hasta": [23.118459, -82.388988], "max_m": 400}
+  ]
+}

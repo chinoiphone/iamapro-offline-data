@@ -13,6 +13,13 @@
 # revés o de una vía siendo de doble vía (San Pedro y
 # Lombillo, en el Cerro), y la ruta daba la vuelta a la manzana en vez de
 # seguir recto.
+# Pero OpenStreetMap también tiene sentidos mal: San Pedro de Ayestarán a
+# Santa Catalina está al revés desde 2017 (usuario, 11 dic: de Ayestarán a
+# Independencia es de un sentido, de Independencia a Panorama de doble, y de
+# Ayestarán a Santa Catalina del otro sentido). Las calles confirmadas están
+# en cuba-correcciones.json: se ponen antes de hacer las rutas
+# (scripts/corregir_cuba.py) y al final se comprueban con sus rutas de
+# control (scripts/controles_cuba.py); si una falla, no se publican.
 # Toma Centroamérica de Geofabrik y la recorta a los límites del paquete
 # cuba-core: así entra toda la isla con la base naval de Guantánamo.
 # Uso: build_cuba_routing.sh   (deja out/cuba-routing/valhalla_tiles.tar y semaforos.geojson)
@@ -44,6 +51,14 @@ osmium fileinfo -g header.option.osmosis_replication_timestamp "$WORK/region.osm
 rm -f "$WORK/region.osm.pbf"
 ls -la "$WORK/cuba.osm.pbf"
 echo "OSM de: $(cat "$OUT/osm-fecha.txt")"
+echo "::endgroup::"
+
+echo "::group::Sentidos confirmados (cuba-correcciones.json)"
+PY="${PY:-python3}"
+"$PY" scripts/corregir_cuba.py cuba-correcciones.json "$WORK/cuba.osm.pbf" "$WORK/cuba-corregido.osm.pbf"
+mv "$WORK/cuba-corregido.osm.pbf" "$WORK/cuba.osm.pbf"
+rm -rf "$WORK/controles"
+"$PY" scripts/controles_cuba.py pedidos cuba-correcciones.json "$WORK/controles"
 echo "::endgroup::"
 
 echo "::group::Semáforos (para el mapa)"
@@ -78,7 +93,12 @@ docker run --rm -v "$WORK":/data -w /data "$VALHALLA_IMAGE" bash -c '
   # La app las baja sola (publish_cuba_routing.sh): sin comprobar, no salen.
   echo "$ruta" | grep -q "\"driving_side\":\"right\"" || { echo "no se pudo comprobar el lado de manejo"; exit 1; }
   echo "lado de manejo: derecha"
+  for pedido in /data/controles/control-*.json; do
+    valhalla_service /data/valhalla.json route "$(cat "$pedido")" \
+      > "/data/controles/respuesta-${pedido##*/control-}" 2>/dev/null || true
+  done
 '
+"$PY" scripts/controles_cuba.py comprobar cuba-correcciones.json "$WORK/controles"
 sudo rm -rf "$WORK/valhalla_tiles"
 cp "$WORK/valhalla_tiles.tar" "$OUT/valhalla_tiles.tar"
 (cd "$OUT" && sha256sum valhalla_tiles.tar > valhalla_tiles.tar.sha256)
