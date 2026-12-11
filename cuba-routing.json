@@ -1,11 +1,37 @@
 {
   "schemaVersion": 1,
-  "version": "2026.12.09",
-  "osmDate": "2026-12-09T21:20:55Z",
-  "url": "https://github.com/chinoiphone/iamapro-offline-data/releases/download/cuba-routing-2026.12.09/cuba-routing.zip",
-  "byteCount": 38687267,
-  "sha256": "53f5588548b9fcc9140ba82be3152fea5cb68b51dde4f73b70bfa81d7821581a",
-  "tarByteCount": 104734720,
-  "tarSha256": "bcb6d9add5ec0233f0cfa7aed9193b124c3390c7552bea7fa9aa22b983a44ea8",
-  "engine": "3.6.3"
+  "version": "2026.12.10",
+  "osmDate": "2026-12-10T21:21:06Z",
+  "url": "https://github.com/chinoiphone/iamapro-offline-data/releases/download/cuba-routing-2026.12.10/cuba-routing.zip",
+  "byteCount": 38691549,
+  "sha256": "ebd45db820f1a4f8a18ee2b4d5898a497efe8228e3626bfc008406bb49c26383",
+  "tarByteCount": 104744960,
+  "tarSha256": "f17d51180f56a51dad2e51d265b74754d04897a0d3d3b23c0473af4ee4341fc9",
+  "engine": "3.6.3",
+  "changes": [
+    {
+      "province": "La Habana",
+      "street": "Lombillo",
+      "change": "oneWay",
+      "way": 116715846,
+      "lat": 23.11852,
+      "lon": -82.395533
+    },
+    {
+      "province": "La Habana",
+      "street": "San Pedro",
+      "change": "reversed",
+      "way": 25839418,
+      "lat": 23.116732,
+      "lon": -82.383979
+    },
+    {
+      "province": "La Habana",
+      "street": "San Pedro",
+      "change": "oneWay",
+      "way": 1377288840,
+      "lat": 23.117134,
+      "lon": -82.384519
+    }
+  ]
 }
