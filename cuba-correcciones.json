@@ -54,6 +54,132 @@
       "hasta_nodo": 4214642440,
       "sentido": "un sentido",
       "confirmado": "2026-12-11"
+    },
+    {
+      "way": 367038878,
+      "calle": "Tulipán",
+      "tramo": "de la calle 24 hacia Avenida 26 (Cerro, La Habana)",
+      "desde_nodo": 4582883813,
+      "hasta_nodo": 4582883814,
+      "sentido": "un sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 290040099,
+      "calle": "Tulipán",
+      "tramo": "llegando a Avenida 26 (Cerro, La Habana)",
+      "desde_nodo": 4582883814,
+      "hasta_nodo": 2935780854,
+      "sentido": "un sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 130310461,
+      "calle": "Tulipán",
+      "tramo": "de la calle 24 hacia Ayestarán (Cerro, La Habana)",
+      "desde_nodo": 2935780853,
+      "hasta_nodo": 4582883813,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 1203783147,
+      "calle": "Tulipán",
+      "tramo": "de la 45 a la calle 24 (Cerro, La Habana)",
+      "desde_nodo": 4991481678,
+      "hasta_nodo": 2935780853,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 1163796980,
+      "calle": "Tulipán",
+      "tramo": "de Loma a la 45 (Cerro, La Habana)",
+      "desde_nodo": 4214639685,
+      "hasta_nodo": 4991481678,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 313086839,
+      "calle": "Tulipán",
+      "tramo": "de Panorama a Loma (Cerro, La Habana)",
+      "desde_nodo": 298252995,
+      "hasta_nodo": 4214639685,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 751211263,
+      "calle": "Tulipán",
+      "tramo": "de Hidalgo a Panorama (Cerro, La Habana)",
+      "desde_nodo": 298254375,
+      "hasta_nodo": 298252995,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 823113871,
+      "calle": "Tulipán",
+      "tramo": "de Marino a Hidalgo (Cerro, La Habana)",
+      "desde_nodo": 1435720905,
+      "hasta_nodo": 298254375,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 751211289,
+      "calle": "Tulipán",
+      "tramo": "de Avenida Independencia a Marino (Cerro, La Habana)",
+      "desde_nodo": 2401761372,
+      "hasta_nodo": 1435720905,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 130310459,
+      "calle": "Tulipán",
+      "tramo": "de Ayuntamiento a Avenida Independencia (Cerro, La Habana)",
+      "desde_nodo": 298252746,
+      "hasta_nodo": 258597150,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 751211284,
+      "calle": "Tulipán",
+      "tramo": "de Ayestarán a Ayuntamiento (Cerro, La Habana)",
+      "desde_nodo": 258611006,
+      "hasta_nodo": 298252746,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 1165276835,
+      "calle": "Tulipán",
+      "tramo": "saliendo de Ayestarán hacia Calzada del Cerro (Cerro, La Habana)",
+      "desde_nodo": 258611006,
+      "hasta_nodo": 10838357554,
+      "sentido": "un sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 23861669,
+      "calle": "Tulipán",
+      "tramo": "de Ayestarán a Falgueras, hacia Calzada del Cerro (Cerro, La Habana)",
+      "desde_nodo": 10838357554,
+      "hasta_nodo": 258611014,
+      "sentido": "un sentido",
+      "confirmado": "2026-12-11"
+    },
+    {
+      "way": 1165276833,
+      "calle": "Tulipán",
+      "tramo": "de Falgueras a Calzada del Cerro (Cerro, La Habana)",
+      "desde_nodo": 258611014,
+      "hasta_nodo": 258611013,
+      "sentido": "un sentido",
+      "confirmado": "2026-12-11"
     }
   ],
   "controles": [
@@ -176,6 +302,78 @@
         -82.393562
       ],
       "min_m": 500
+    },
+    {
+      "nombre": "Tulipán, de Ayestarán hacia Calzada del Cerro",
+      "desde": [
+        23.113511,
+        -82.385511
+      ],
+      "hasta": [
+        23.11281,
+        -82.384618
+      ],
+      "max_m": 200
+    },
+    {
+      "nombre": "Tulipán, de Calzada del Cerro hacia Ayestarán (prohibido)",
+      "desde": [
+        23.11281,
+        -82.384618
+      ],
+      "hasta": [
+        23.113511,
+        -82.385511
+      ],
+      "min_m": 250
+    },
+    {
+      "nombre": "Tulipán, de Ayuntamiento hacia Independencia",
+      "desde": [
+        23.114438,
+        -82.387554
+      ],
+      "hasta": [
+        23.114679,
+        -82.388429
+      ],
+      "max_m": 200
+    },
+    {
+      "nombre": "Tulipán, de Independencia hacia Ayuntamiento",
+      "desde": [
+        23.114679,
+        -82.388429
+      ],
+      "hasta": [
+        23.114438,
+        -82.387554
+      ],
+      "max_m": 200
+    },
+    {
+      "nombre": "Tulipán, de la calle 24 hacia Avenida 26",
+      "desde": [
+        23.116356,
+        -82.398594
+      ],
+      "hasta": [
+        23.115956,
+        -82.399125
+      ],
+      "max_m": 200
+    },
+    {
+      "nombre": "Tulipán, de Avenida 26 hacia la calle 24 (prohibido)",
+      "desde": [
+        23.115956,
+        -82.399125
+      ],
+      "hasta": [
+        23.116356,
+        -82.398594
+      ],
+      "min_m": 250
     }
   ]
 }
