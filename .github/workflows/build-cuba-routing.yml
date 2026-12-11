@@ -4,16 +4,20 @@ on:
   workflow_dispatch:
     inputs:
       publicar:
-        description: "Publicar para la app al terminar (sin marcar: solo construir, para comprobarlas antes con publish-cuba-routing)"
+        description: "Publicar para la app al terminar, sin revisar el informe (no recomendado)"
         type: boolean
-        default: true
-  # Cada mes (el día 2), con el OpenStreetMap del día: la app baja sola las
-  # rutas nuevas (scripts/publish_cuba_routing.sh).
+        default: false
+  # Cada mes (el día 2), con el OpenStreetMap del día, las rutas nuevas y el
+  # informe de lo que cambió; NO se publican solas (usuario, 11 dic 2026: las
+  # calles de Cuba casi no cambian, lo que cambia es OpenStreetMap, y San
+  # Pedro salió al revés). Se publican con «Publicar rutas de Cuba ya
+  # comprobadas» cuando alguien que conoce las calles dice que están bien.
   schedule:
     - cron: "17 6 2 * *"
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build:
@@ -31,8 +35,26 @@ jobs:
         env:
           PY: /tmp/py/bin/python
         run: bash scripts/build_cuba_routing.sh
+      - name: Informe de cambios (para revisar antes de publicar)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(python3 -c "import json;print(json.load(open('cuba-routing.json'))['url'])")
+          curl -fsSL -o /tmp/publicadas.zip "$url"
+          unzip -o -q /tmp/publicadas.zip -d /tmp/publicadas
+          python3 scripts/informe_cuba_routing.py /tmp/publicadas/valhalla_tiles.tar \
+            out/cuba-routing/valhalla_tiles.tar out/cuba-routing/informe.md
+          {
+            echo
+            echo "Construcción: ${{ github.run_id }} (OSM del $(cat out/cuba-routing/osm-fecha.txt))."
+            echo "Comparadas con las publicadas: $url"
+          } >> out/cuba-routing/informe.md
+          cat out/cuba-routing/informe.md >> "$GITHUB_STEP_SUMMARY"
+          tramos=$(grep -o '^[*][*][0-9]* tramos' out/cuba-routing/informe.md | grep -o '[0-9]*' || echo 0)
+          gh issue create --title "Rutas de Cuba del $(cut -c1-10 out/cuba-routing/osm-fecha.txt): ${tramos} tramos para revisar" \
+            --body-file out/cuba-routing/informe.md
       - name: Publicar para la app
-        if: github.event_name == 'schedule' || inputs.publicar
+        if: github.event_name == 'workflow_dispatch' && inputs.publicar
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish_cuba_routing.sh
