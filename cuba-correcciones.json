@@ -180,6 +180,15 @@
       "hasta_nodo": 258611013,
       "sentido": "un sentido",
       "confirmado": "2026-12-11"
+    },
+    {
+      "way": 380389540,
+      "calle": "San Pablo",
+      "tramo": "de Calzada del Cerro a Falgueras, por Santa Catalina (Cerro, La Habana)",
+      "desde_nodo": 471597723,
+      "hasta_nodo": 281838581,
+      "sentido": "doble sentido",
+      "confirmado": "2026-12-18"
     }
   ],
   "controles": [
@@ -374,6 +383,18 @@
         -82.398594
       ],
       "min_m": 250
+    },
+    {
+      "nombre": "San Pablo, de Calzada del Cerro hacia Santa Catalina (antes prohibido)",
+      "desde": [
+        23.1140659,
+        -82.3787387
+      ],
+      "hasta": [
+        23.1154889,
+        -82.3800034
+      ],
+      "max_m": 260
     }
   ]
 }
