@@ -123,6 +123,12 @@ class Arrows(unittest.TestCase):
     def test_two_streets_to_the_same_side_share_the_arrow(self):
         self.check("sr", [0, 35, 90], "s r r")
 
+    def test_the_street_that_goes_on_bends(self):
+        # Seguir derecho es la que dobla menos (Boston, Houston y Tampa).
+        self.check("lsr", [-144, 38, 85], "l s r")
+        self.check("ls", [-78, -35], "l s")
+        self.check("bc", [-52, -22], "b c")
+
 
 class Junctions(unittest.TestCase):
     def test_a_crossing(self):

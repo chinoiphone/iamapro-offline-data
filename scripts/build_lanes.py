@@ -338,6 +338,7 @@ def assign(arrows, angles):
 def serve(letters, angles):
     """Las flechas que llevan a cada salida, y las que no llevan a ninguna."""
     arrows = tuple(x for x in ORDER if x in ANGLES and x in letters)
+    each = assign(arrows, tuple(angles))
     # Varias calles al mismo lado y una sola flecha: vale para todas (el ramal
     # para doblar a la derecha y la esquina de después).
     groups = []
@@ -348,10 +349,16 @@ def serve(letters, angles):
             groups[-1][1].append(index)
         else:
             groups.append((side if len(kinds) == 1 else 0, [index]))
+    if len(groups) == len(angles):
+        return list(each[0]), each[1]
     wanted = [next((ANGLES[x] for x in arrows if ANGLES[x] * side > 0), 0) if side else 0 for side, _ in groups]
     nearest = tuple(min((angles[i] for i in members), key=lambda a: abs(a - want))
                     for (_, members), want in zip(groups, wanted))
     served, lost = assign(arrows, nearest)
+    # Si así una flecha se queda sin calle, es que una de ellas es la suya: la
+    # calle por la que se sigue derecho hace una curva.
+    if len(each[1]) < len(lost):
+        return list(each[0]), each[1]
     result = [""] * len(angles)
     for (_, members), found in zip(groups, served):
         for index in members:
