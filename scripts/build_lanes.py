@@ -2,7 +2,8 @@
 """Los carriles de EE. UU. para IAmapro: hacia dónde va cada uno al llegar a un
 cruce o a una salida (`turn:lanes` de OpenStreetMap).
 
-Uso: build_lanes.py <carriles.osm.pbf> <carpeta>
+Uso: build_lanes.py <carpeta> <carriles.osm.pbf>...  (uno por estado; lo que
+esté en dos, en la frontera, sale una vez)
 
 La app los busca en el punto de cada giro de la ruta, así que de cada calle solo
 hace falta su final: dónde está, hacia dónde se llega y qué dice cada carril, de
@@ -95,28 +96,29 @@ def cell(lat, lon):
     return name, south, west
 
 
-def main(source, folder):
+def main(folder, sources):
     import osmium
 
     cells = collections.defaultdict(set)
     ways = skipped = 0
-    for way in osmium.FileProcessor(source, osmium.osm.NODE | osmium.osm.WAY).with_locations():
-        if not way.is_way():
-            continue
-        tags = dict(way.tags)
-        points = [(n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
-        if len(points) < 2:
-            continue
-        for text, direction in approaches(tags):
-            lanes = encode(text)
-            reached = arrival(points if direction > 0 else points[::-1]) if lanes else None
-            if not reached:
-                skipped += 1
+    for source in sources:
+        for way in osmium.FileProcessor(source, osmium.osm.NODE | osmium.osm.WAY).with_locations():
+            if not way.is_way():
                 continue
-            ways += 1
-            (lat, lon), heading = reached
-            name, south, west = cell(lat, lon)
-            cells[name].add((round((lat - south) * 1e5), round((lon - west) * 1e5), heading, lanes))
+            tags = dict(way.tags)
+            points = [(n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
+            if len(points) < 2:
+                continue
+            for text, direction in approaches(tags):
+                lanes = encode(text)
+                reached = arrival(points if direction > 0 else points[::-1]) if lanes else None
+                if not reached:
+                    skipped += 1
+                    continue
+                ways += 1
+                (lat, lon), heading = reached
+                name, south, west = cell(lat, lon)
+                cells[name].add((round((lat - south) * 1e5), round((lon - west) * 1e5), heading, lanes))
 
     os.makedirs(folder, exist_ok=True)
     sizes = {}
@@ -137,4 +139,4 @@ def main(source, folder):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2:])
