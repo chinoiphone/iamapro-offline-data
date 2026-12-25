@@ -25,8 +25,8 @@ Salen trozos de 1° × 2° (`N37W122.bin`: de la latitud 37 a la 38 y de la long
 
 Flechas: a izquierda cerrada, l izquierda, b izquierda suave, s recto, c derecha
 suave, r derecha, d derecha cerrada, u vuelta en U. Un carril vacío no tiene
-flecha pintada; con una x, no es para cualquier carro (guagua, varios ocupantes)
-o se acaba. Los de bicicleta no salen.
+flecha pintada. Y por los que no se manda a nadie: h de varios ocupantes (el del
+rombo), g de guagua, n cerrado o que se acaba. Los de bicicleta no salen.
 """
 import collections
 import functools
@@ -40,7 +40,8 @@ LETTERS = {
     "reverse": "u", "sharp_left": "a", "left": "l", "slight_left": "b", "through": "s",
     "slight_right": "c", "right": "r", "sharp_right": "d",
 }
-ORDER = "ualbscrdx"
+ORDER = "ualbscrdhgn"
+CARPOOL, BUS, CLOSED = "hgn"
 ANGLES = {"a": -135, "l": -90, "b": -45, "s": 0, "c": 45, "r": 90, "d": 135}
 # Lo que se mira hacia atrás para saber con qué rumbo se llega (metros).
 APPROACH = 25
@@ -56,36 +57,51 @@ DRIVABLE = {
 
 # ---------------------------------------------------------------- Los carriles
 
-def encode(text, closed=(), bikes=()):
+def encode(text, special=(), bikes=()):
     """«left|through|through;right» → «l|s|sr»; nada si no dice nada útil.
-    `closed`: los que no son para cualquier carro; `bikes`: los de bicicleta."""
+    `special`: {índice: letra} de los que no son para cualquier carro; `bikes`:
+    los de bicicleta."""
     lanes = []
     for index, lane in enumerate(text.split("|")):
         if index in bikes:
             continue
         turns = [turn.strip().lower() for turn in lane.split(";")]
         letters = {LETTERS.get(turn, "") for turn in turns}
-        if index in closed or any(turn.startswith("merge") for turn in turns):
-            letters.add("x")
+        if index in special:
+            letters.add(special[index])
+        elif any(turn.startswith("merge") for turn in turns):
+            letters.add(CLOSED)
         lanes.append("".join(sorted((x for x in letters if x), key=ORDER.index)))
-    if len(lanes) < 2 or len(lanes) > 12 or not any(lane.replace("x", "") for lane in lanes):
+    if len(lanes) < 2 or len(lanes) > 12 or not any(painted(lane) for lane in lanes):
         return None
     return "|".join(lanes)
 
 
+def painted(lane):
+    """Solo las flechas pintadas."""
+    return "".join(x for x in lane if x in ANGLES or x == "u")
+
+
 def special_lanes(tags, suffix):
-    """Los carriles de guagua o de varios ocupantes, y los de bicicleta."""
+    """({índice: letra} de los que no son para cualquier carro, los de bicicleta)"""
     count = len(tags["turn:lanes" + suffix].split("|"))
 
     def having(key, *values):
         lanes = tags.get(key + suffix, "").split("|")
         return {i for i, lane in enumerate(lanes) if lane.strip().lower() in values} if len(lanes) == count else set()
 
-    shared = having("bus:lanes", "designated") | having("psv:lanes", "designated") | having("hov:lanes", "designated")
-    closed = having("access:lanes", "no", "private") | having("vehicle:lanes", "no", "private") \
-        | having("motor_vehicle:lanes", "no", "private")
-    bikes = having("bicycle:lanes", "designated") - shared
-    return shared | closed, bikes
+    # Por orden: lo último manda, que es lo que se ve pintado.
+    special = {}
+    for letter, lanes in (
+        (CLOSED, having("access:lanes", "no", "private")),
+        (CLOSED, having("vehicle:lanes", "no", "private")),
+        (CLOSED, having("motor_vehicle:lanes", "no", "private")),
+        (BUS, having("bus:lanes", "designated") | having("psv:lanes", "designated")),
+        (CARPOOL, having("hov:lanes", "designated")),
+    ):
+        special.update(dict.fromkeys(lanes, letter))
+    bikes = {i for i in having("bicycle:lanes", "designated") if special.get(i) not in (BUS, CARPOOL)}
+    return special, bikes
 
 
 def direction(tags):
@@ -127,13 +143,13 @@ def approaches(tags):
         found.append((":backward", -1))
     encoded = []
     for suffix, way in found:
-        closed, bikes = special_lanes(tags, suffix)
+        special, bikes = special_lanes(tags, suffix)
         # Si no cuadra con los que dice que tiene la calle, uno de los dos está mal.
         count = tags.get("lanes" + suffix, "")
         said = len(tags["turn:lanes" + suffix].split("|"))
         if count.isdigit() and int(count) not in (said, said - len(bikes)):
             continue
-        lanes = encode(tags["turn:lanes" + suffix], closed, bikes)
+        lanes = encode(tags["turn:lanes" + suffix], special, bikes)
         if lanes:
             encoded.append((lanes, way))
     return encoded
@@ -286,9 +302,10 @@ def assign(arrows, angles):
     # por la primera rama y el último por la última.
     is_fork = 2 <= len(angles) <= len(arrows) and max(angles) - min(angles) < 40 and max(map(abs, angles)) < 40
     fixed = {}
-    if is_fork and arrows[0] in "bs":
+    # Con una flecha por rama, aunque diga «izquierda» y «derecha».
+    if is_fork and (arrows[0] in "bs" or len(arrows) == len(angles)):
         fixed[0] = 0
-    if is_fork and arrows[-1] in "sc":
+    if is_fork and (arrows[-1] in "sc" or len(arrows) == len(angles)):
         fixed[len(arrows) - 1] = len(angles) - 1
 
     def explore(index, first, chosen, cost):
@@ -466,9 +483,9 @@ def exits(streets, trail, options, letters):
     return result
 
 
-def is_good(lane, arrows):
+def is_good(lane, exit):
     """¿Lleva ahí ese carril? El que no tiene flecha sigue recto."""
-    return any(x in arrows for x in lane.replace("x", "") or "s")
+    return any(x in exit for x in painted(lane) or "s")
 
 
 def records(streets):
@@ -480,7 +497,7 @@ def records(streets):
                 continue
             trail, options = reached
             split = text.split("|")
-            letters = "".join(sorted({x for lane in split for x in (lane or "s")}, key=ORDER.index))
+            letters = "".join(sorted({x for lane in split for x in (painted(lane) or "s")}, key=ORDER.index))
             found = exits(streets, trail, options, letters)
             if not found:
                 continue

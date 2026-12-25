@@ -52,7 +52,7 @@ class Letters(unittest.TestCase):
         self.assertIsNone(b.encode("none|none"))
         self.assertIsNone(b.encode("left"))
         # Un carril que se acaba no se recomienda.
-        self.assertEqual(b.encode("merge_to_right|through"), "x|s")
+        self.assertEqual(b.encode("merge_to_right|through"), "n|s")
 
     def test_direction(self):
         way = {"highway": "primary", "turn:lanes": "left|through"}
@@ -66,8 +66,12 @@ class Letters(unittest.TestCase):
 
     def test_lanes_that_are_not_for_every_car(self):
         way = {"highway": "primary", "oneway": "yes", "turn:lanes": "left|through|through|right"}
-        self.assertEqual(b.approaches({**way, "bus:lanes": "yes|yes|yes|designated"}), [("l|s|s|rx", 1)])
-        self.assertEqual(b.approaches({**way, "hov:lanes": "designated|||"}), [("lx|s|s|r", 1)])
+        self.assertEqual(b.approaches({**way, "bus:lanes": "yes|yes|yes|designated"}), [("l|s|s|rg", 1)])
+        self.assertEqual(b.approaches({**way, "hov:lanes": "designated|||"}), [("lh|s|s|r", 1)])
+        self.assertEqual(b.approaches({**way, "access:lanes": "|no||"}), [("l|sn|s|r", 1)])
+        # Lo que se dice de más es lo que se ve pintado: el rombo, o la guagua.
+        both = {"bus:lanes": "designated|||designated", "hov:lanes": "designated|||", "access:lanes": "no|||no"}
+        self.assertEqual(b.approaches({**way, **both}), [("lh|s|s|rg", 1)])
         # Los de bicicleta no se cuentan.
         bikes = {"bicycle:lanes": "|||designated", "vehicle:lanes": "yes|yes|yes|no"}
         self.assertEqual(b.approaches({**way, "turn:lanes": "left|through|right|through", **bikes}), [("l|s|r", 1)])
@@ -99,6 +103,9 @@ class Arrows(unittest.TestCase):
         self.check("bs", [-6, 0], "b s")
         self.check("bs", [0, 7], "b s")
         self.check("sr", [0, 6], "s r")
+        self.check("lr", [-34, 1], "l r")
+        self.check("lr", [0, 90], "? r")
+        self.check("lsr", [-12, 0, 9], "l s r")
 
     def test_what_is_not_sure_is_not_said(self):
         # Tres flechas y dos ramas: la del medio puede ser de las dos.
