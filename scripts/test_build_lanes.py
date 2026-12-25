@@ -247,6 +247,35 @@ class Junctions(unittest.TestCase):
         self.assertEqual(exits(town(*avenue, (door, [(0, 0), (-60, 10)]), (ONE_WAY, [(0, 0), (-300, 0)]))),
                          {"l|s|s": "l:-90 s:0"})
 
+    def test_a_street_that_leaves_just_before_the_end(self):
+        # La salida de una autopista llega a una avenida, y su tramo no se corta en
+        # la primera calzada: la calle de la derecha queda 20 m antes.
+        def ramp(*more):
+            return exits(town(
+                (lanes("left|left;through|right"), [(0, -300), (0, -20), (0, 0)]),
+                (ONE_WAY, [(0, 0), (0, 300)]),
+                (ONE_WAY, [(300, 0), (0, 0), (-300, 0)]),
+                *more))["l|ls|r"]
+        self.assertEqual(ramp(), "l:-90 s:0")
+        self.assertEqual(ramp((ONE_WAY, [(-300, -20), (0, -20), (300, -20)])), "l:-70 s:0 r:90")
+        # Lo mismo con la entrada de un parqueo.
+        self.assertEqual(ramp(({"highway": "service"}, [(0, -20), (60, -20)])), "l:-70 s:0 r:90")
+        # Si no es hacia ese lado, o al final ya hay una, no.
+        self.assertEqual(ramp((ONE_WAY, [(0, -20), (-300, -20)])), "l:-90 s:0")
+        self.assertEqual(ramp((ONE_WAY, [(0, -20), (300, -20)]), (ONE_WAY, [(0, 0), (300, 10)])), "l:-90 s:0 r:90")
+
+    def test_going_back_is_always_to_the_left(self):
+        # Se cruza una calzada de la avenida y en la otra se da la vuelta, por una
+        # calle que tuerce un poco hacia aquí.
+        streets = town(
+            (lanes("left|left;through|right"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(-300, 0), (0, 0), (300, 0)]),
+            (ONE_WAY, [(0, 0), (-4, 26)]),
+            (ONE_WAY, [(300, 26), (-4, 26), (-300, 26)]),
+            (ONE_WAY, [(-4, 26), (3, -250)]),
+        )
+        self.assertEqual(exits(streets), {"l|ls|r": "l:-175 l:-65 r:90"})
+
     def test_the_lanes_to_turn_begin_before_the_bridge(self):
         # En Texas: se cruza la calle de servicio, se pasa por debajo de la
         # autopista y se dobla en la otra.
