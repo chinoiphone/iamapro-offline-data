@@ -138,6 +138,11 @@ class Arrows(unittest.TestCase):
         self.check("lsr", [-144, 38, 85], "l s r")
         self.check("ls", [-78, -35], "l s")
         self.check("bc", [-52, -22], "b c")
+        # Y no va con las esquinas de su lado (Washington y Dallas).
+        self.assertEqual(b.serve("sr", [-78, 25, 103])[0], ["", "s", "r"])
+        self.assertEqual(b.serve("ls", [-118, -27, 63, 143])[0], ["l", "s", "", ""])
+        # Dos esquinas iguales a la derecha (Filadelfia).
+        self.assertEqual(b.serve("lsr", [-112, -62, 79, 79])[0], ["l", "s", "r", "r"])
 
 
 class Junctions(unittest.TestCase):
@@ -411,6 +416,71 @@ class Junctions(unittest.TestCase):
         found = next(iter(b.records(streets)))[4].split(",")
         self.assertTrue(found[0].startswith("b-8:"), found)
         self.assertTrue(found[1].startswith("s4:"), found)
+
+    def test_the_count_is_for_a_fork_and_not_for_a_crossing(self):
+        # Charlotte y Chicago: la calle sigue con un carril, y la de doblar tiene dos. El
+        # de la izquierda es para un parqueo que no está en el mapa.
+        def crossing(ahead, right, text="left|through|right"):
+            return exits(town(
+                (lanes(text, lanes=str(text.count("|") + 1), name="West"), [(0, -300), (0, 0)]),
+                ({**ONE_WAY, "lanes": "1", **ahead}, [(0, 0), (0, 300)]),
+                ({**ONE_WAY, "lanes": "2", **right}, [(0, 0), (30, 22), (200, 120)])))
+        self.assertEqual(crossing({"name": "West"}, {"name": "Yorkmont"}), {"l|s|r": "s:0 r:55"})
+        self.assertEqual(crossing({}, {}), {"l|s|r": "s:0 r:55"})
+        # La avenida es la que dobla.
+        self.assertEqual(crossing({"name": "Side"}, {"name": "West"}), {"l|s|r": "l:0 s:55"})
+        # El último, sin flecha, se va por el ramal; los otros siguen.
+        self.assertEqual(only(town(
+            (lanes("left|||", lanes="4", name="West"), [(0, -300), (0, 0)]),
+            (lanes("left||", lanes="3", name="West"), [(0, 0), (0, 300)]),
+            ({"highway": "primary_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (30, 22), (200, 120)]),
+            ({}, [(0, 300), (-300, 300)]), ({}, [(0, 300), (0, 600)])))["l|||"], "lsABC sD")
+        # Un ramal a la derecha no es seguir recto.
+        self.assertEqual(crossing({"name": "West"}, {"lanes": "1"}, "left|none"), {"l|": "s:0 ?:55"})
+        # Houston: el de la izquierda es solo para dar la vuelta por debajo de la autopista.
+        self.assertEqual(only(town(
+            (lanes("reverse||", lanes="3", name="Loop"), [(0, -300), (0, 0)]),
+            ({**ONE_WAY, "lanes": "2", "name": "Loop"}, [(0, 0), (2, 300)]),
+            (lanes("reverse", lanes="1", highway="secondary_link"), [(0, 0), (-18, 26), (-60, 20), (-60, -200)]))),
+            {"u||": "u s"})
+
+    def test_past_the_first_road_there_is_only_a_corner(self):
+        # Virginia: en la segunda calzada solo se puede doblar a la izquierda.
+        found = exits(town(
+            (lanes("left|left;through|right"), [(0, -300), (0, 0)]), ({}, [(0, 0), (0, 18)]),
+            (ONE_WAY, [(-300, 0), (0, 0), (300, 0)]), (ONE_WAY, [(300, 18), (0, 18), (-300, 18)])))
+        self.assertEqual(found, {"l|ls|r": "l:-75 r:90"})
+        # Pittsburgh: ahí se dobla, pero lo pintado es seguir recto.
+        found = exits(town(
+            (lanes("through|slight_right;right"), [(0, -300), (0, 0)]), (ONE_WAY, [(0, 0), (0, 12), (-3, 18), (-90, 24)]),
+            ({"highway": "motorway_link", **ONE_WAY}, [(0, 0), (30, 26), (200, 200)]), (ONE_WAY, [(0, 0), (300, 0)])))
+        self.assertEqual([x.split(":")[0] for x in found["s|cr"].split()], ["s", "c", "r"])
+
+    def test_the_arrow_that_lights_up_is_the_one_of_its_branch(self):
+        # Los Ángeles: el tercero tiene dos flechas y se va por la derecha; más allá se sigue recto.
+        streets = town(
+            (lanes("||through;slight_right|slight_right|slight_right", lanes="5", highway="motorway"), [(0, -300), (0, 0)]),
+            ({"highway": "motorway", **ONE_WAY, "lanes": "2"}, [(0, 0), (-3, 40), (-20, 500)]),
+            (lanes("through|through|slight_right", lanes="3", highway="motorway_link"), [(0, 0), (10, 38), (120, 400)]))
+        self.assertEqual(only(streets), {"||sc|c|c": "sAB c"})
+        # Fort Lauderdale: la calle sigue recta, y la que sale a la derecha se lleva el último.
+        streets = town(
+            (lanes("left|left;through|none|none", lanes="4", name="Oakland"), [(0, -300), (0, 0)]),
+            ({**ONE_WAY, "name": "Oakland", "lanes": "3"}, [(0, 0), (0, 500)]),
+            ({**ONE_WAY, "name": "Federal", "lanes": "3"}, [(0, 0), (22, 14), (300, 200)]))
+        self.assertNotIn("l", only(streets)["l|ls||"].split()[0].rstrip("ABCD"))
+
+    def test_the_lanes_are_written_backwards(self):
+        def crossing(text, **tags):
+            return exits(town(
+                (lanes(text, **tags), [(0, -300), (0, 0)]), (ONE_WAY, [(0, 0), (0, 300)]),
+                ({}, [(-300, 0), (0, 0), (300, 0)])))
+        for text in ("right|left", "right|through", "through|through|left", "right|through;left", "right|none"):
+            self.assertEqual(crossing(text), {}, text)
+        # Un carril sin flecha a la orilla puede ser de parquear: se sigue por todos.
+        self.assertEqual(crossing("through|through;right|none"), {"s|sr|": "?:-90 s:0 r:90"})
+        # El de la guagua sí puede seguir a la derecha de los que doblan.
+        self.assertEqual(crossing("through|right|through", **{"bus:lanes": "||designated"}), {"s|r|sg": "?:-90 s:0 r:90"})
 
     def test_the_only_way_is_to_turn(self):
         # A la izquierda se entra a un parqueo, que no está en el mapa.
