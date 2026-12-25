@@ -264,6 +264,17 @@ class Junctions(unittest.TestCase):
         self.assertEqual(ramp((ONE_WAY, [(0, -20), (-300, -20)])), "l:-90 s:0")
         self.assertEqual(ramp((ONE_WAY, [(0, -20), (300, -20)]), (ONE_WAY, [(0, 0), (300, 10)])), "l:-90 s:0 r:90")
 
+    def test_two_branches_are_drawn_until_far_away(self):
+        # Una salida va pegada a la autopista 200 m: Apple la separa ahí.
+        streets = town(
+            (lanes("through|through|slight_right"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(0, 0), (0, 600)]),
+            (ONE_WAY, [(0, 0), (10, 200), (110, 600)]),
+        )
+        ahead, ramp = list(b.records(streets))[0][4].split(",")
+        self.assertEqual(ahead, "s0:40:0:80:0:140:0:200:0:300:0:450")
+        self.assertEqual(ramp.split(":")[-4:], ["34", "297", "70", "442"])
+
     def test_going_back_is_always_to_the_left(self):
         # Se cruza una calzada de la avenida y en la otra se da la vuelta, por una
         # calle que tuerce un poco hacia aquí.

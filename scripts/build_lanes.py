@@ -20,8 +20,9 @@ Salen trozos de 1° × 2° (`N37W122.bin`: de la latitud 37 a la 38 y de la long
         latitud y longitud donde se separan los caminos, desde la esquina del
         trozo (cienmilésimas de grado); rumbo con el que se llega; carriles, de
         izquierda a derecha; y las salidas: las flechas que llevan a ella (puede
-        no haber) y por dónde pasa a los 40, 80, 140 y 200 m (metros al este y al
-        norte), los que hagan falta para no confundirla con otra.
+        no haber) y por dónde pasa a los 40, 80, 140, 200, 300 y 450 m (metros al
+        este y al norte), los que hagan falta para no confundirla con otra: otros
+        mapas separan una salida de autopista hasta 200 m más adelante.
 
 Flechas: a izquierda cerrada, l izquierda, b izquierda suave, s recto, c derecha
 suave, r derecha, d derecha cerrada, u vuelta en U. Un carril vacío no tiene
@@ -46,7 +47,7 @@ ANGLES = {"a": -135, "l": -90, "b": -45, "s": 0, "c": 45, "r": 90, "d": 135}
 # Lo que se mira hacia atrás para saber con qué rumbo se llega (metros).
 APPROACH = 25
 # A qué distancias se dice por dónde pasa cada salida.
-SHAPE = (40, 80, 140, 200)
+SHAPE = (40, 80, 140, 200, 300, 450)
 # Hasta dónde valen unos carriles si la calle sigue con los mismos.
 REACH = 150
 # Y si no se sabe que sean los mismos: el cruce, que a veces es un trozo aparte.
