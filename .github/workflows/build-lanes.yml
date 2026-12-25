@@ -43,18 +43,21 @@ jobs:
   state:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 10
       matrix:
         state: ${{ fromJSON(needs.plan.outputs.states) }}
     steps:
+      - uses: actions/checkout@v4
       - name: Herramientas
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool
-      - name: Descargar y quedarse con las calles que dicen sus carriles
+          python3 -m pip install -q osmium
+          python3 -m unittest scripts/test_build_lanes.py
+      - name: Descargar y sacar los carriles, con las calles que salen de cada cruce
         env:
           STATE: ${{ matrix.state }}
         run: |
@@ -66,15 +69,18 @@ jobs:
             sleep 15
           done
           ls -la state.osm.pbf
-          osmium tags-filter state.osm.pbf w/turn:lanes w/turn:lanes:forward w/turn:lanes:backward \
-            -o "carriles-${STATE}.osm.pbf" --overwrite
-          ls -la "carriles-${STATE}.osm.pbf"
+          kinds=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street
+          kinds=$kinds,motorway_link,trunk_link,primary_link,secondary_link,tertiary_link,service
+          osmium tags-filter state.osm.pbf "w/highway=$kinds" -o calles.osm.pbf --overwrite
+          rm state.osm.pbf
+          ls -la calles.osm.pbf
+          python3 scripts/build_lanes.py estado "carriles-${STATE}.txt" calles.osm.pbf
+          ls -la "carriles-${STATE}.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: carriles-${{ matrix.state }}
-          path: carriles-${{ matrix.state }}.osm.pbf
+          path: carriles-${{ matrix.state }}.txt
           retention-days: 3
-          compression-level: 0
 
   publish:
     # Solo si salieron todos: nunca se publica un país a medias.
@@ -88,12 +94,10 @@ jobs:
           pattern: carriles-*
           path: estados
           merge-multiple: true
-      - name: Sacar los trozos
+      - name: Juntar los trozos
         run: |
-          python3 -m pip install -q osmium
-          python3 -m unittest scripts/test_build_lanes.py
           ls estados | wc -l
-          python3 scripts/build_lanes.py trozos estados/*.osm.pbf | tee resumen.json
+          python3 scripts/build_lanes.py juntar trozos estados/*.txt | tee resumen.json
       - uses: actions/upload-artifact@v4
         with:
           name: trozos

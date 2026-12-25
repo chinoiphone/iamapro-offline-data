@@ -1,44 +1,227 @@
 """python3 -m unittest scripts/test_build_lanes.py"""
+import json
+import math
 import os
 import sys
+import tempfile
 import unittest
+import zlib
 
 sys.path.insert(0, os.path.dirname(__file__))
 import build_lanes as b
 
 
-class Lanes(unittest.TestCase):
+def town(*ways):
+    """Un pueblo inventado: ({etiquetas}, [(x, y) en metros]). Dos calles se unen
+    donde comparten un punto."""
+    streets, numbers = b.Streets(), {}
+    for index, (tags, points) in enumerate(ways):
+        nodes = []
+        for x, y in points:
+            number = numbers.setdefault((x, y), len(numbers) + 1)
+            nodes.append((number, 38.5 + y / 111320, -97.5 + x / (111320 * math.cos(math.radians(38.5)))))
+        streets.add(index, {"highway": "primary", **tags}, nodes)
+    return streets
+
+
+def exits(streets):
+    """{carriles: «flechas:ángulo …»} de todo el pueblo, de izquierda a derecha."""
+    found = {}
+    for _, _, heading, lanes, shown in b.records(streets):
+        parts = []
+        for exit in shown.split(","):
+            arrows = exit.rstrip("-0123456789:")
+            x, y = [int(n) for n in exit[len(arrows):].split(":")][-2:]
+            turn = b.turn(heading, math.degrees(math.atan2(x, y)))
+            parts.append(f"{arrows or '?'}:{round(turn / 5) * 5}")
+        found[lanes] = " ".join(parts)
+    return found
+
+
+ONE_WAY = {"oneway": "yes"}
+
+
+def lanes(text, **tags):
+    return {**ONE_WAY, "turn:lanes": text, **tags}
+
+
+class Letters(unittest.TestCase):
     def test_letters(self):
         self.assertEqual(b.encode("left|through|through;right"), "l|s|sr")
         self.assertEqual(b.encode("reverse;left|none||slight_right"), "ul|||c")
         self.assertIsNone(b.encode("none|none"))
         self.assertIsNone(b.encode("left"))
-        self.assertEqual(b.encode("merge_to_right|through"), "|s")
+        # Un carril que se acaba no se recomienda.
+        self.assertEqual(b.encode("merge_to_right|through"), "x|s")
 
     def test_direction(self):
         way = {"highway": "primary", "turn:lanes": "left|through"}
         self.assertEqual(b.approaches(way), [])
-        self.assertEqual(b.approaches({**way, "oneway": "yes"}), [("left|through", 1)])
-        self.assertEqual(b.approaches({**way, "oneway": "-1"}), [("left|through", -1)])
-        self.assertEqual(b.approaches({"highway": "motorway", "turn:lanes": "through|slight_right"}),
-                         [("through|slight_right", 1)])
-        self.assertEqual(
-            b.approaches({"highway": "secondary", "turn:lanes:forward": "left|right", "turn:lanes:backward": "left|through"}),
-            [("left|right", 1), ("left|through", -1)])
-        self.assertEqual(b.approaches({"highway": "construction", "turn:lanes:forward": "left|right"}), [])
+        self.assertEqual(b.approaches({**way, "oneway": "yes"}), [("l|s", 1)])
+        self.assertEqual(b.approaches({**way, "oneway": "-1"}), [("l|s", -1)])
+        self.assertEqual(b.approaches({"highway": "motorway", "turn:lanes": "through|slight_right"}), [("s|c", 1)])
+        both = {"highway": "secondary", "turn:lanes:forward": "left|right", "turn:lanes:backward": "left|through"}
+        self.assertEqual(b.approaches(both), [("l|r", 1), ("l|s", -1)])
+        self.assertEqual(b.approaches({**both, "highway": "construction"}), [])
 
-    def test_arrival(self):
-        # Llega hacia el este; la curva de antes no cuenta.
-        points = [(37.0, -122.001), (37.001, -122.001), (37.001, -122.0)]
-        end, heading = b.arrival(points)
-        self.assertEqual(end, (37.001, -122.0))
-        self.assertEqual(heading, 90)
-        self.assertEqual(b.arrival(points[::-1])[1], 180)
+    def test_lanes_that_are_not_for_every_car(self):
+        way = {"highway": "primary", "oneway": "yes", "turn:lanes": "left|through|through|right"}
+        self.assertEqual(b.approaches({**way, "bus:lanes": "yes|yes|yes|designated"}), [("l|s|s|rx", 1)])
+        self.assertEqual(b.approaches({**way, "hov:lanes": "designated|||"}), [("lx|s|s|r", 1)])
+        # Los de bicicleta no se cuentan.
+        bikes = {"bicycle:lanes": "|||designated", "vehicle:lanes": "yes|yes|yes|no"}
+        self.assertEqual(b.approaches({**way, "turn:lanes": "left|through|right|through", **bikes}), [("l|s|r", 1)])
+
+    def test_the_street_says_another_number_of_lanes(self):
+        way = {"highway": "primary", "oneway": "yes", "turn:lanes": "left|through|right"}
+        self.assertEqual(b.approaches({**way, "lanes": "3"}), [("l|s|r", 1)])
+        self.assertEqual(b.approaches({**way, "lanes": "2"}), [])
 
     def test_cell(self):
         self.assertEqual(b.cell(37.33, -121.89), ("N37W122", 37, -122))
         self.assertEqual(b.cell(25.76, -80.19), ("N25W082", 25, -82))
         self.assertEqual(b.cell(52.0, 173.2), ("N52E172", 52, 172))
+
+
+class Arrows(unittest.TestCase):
+    def check(self, letters, angles, expected):
+        found, _ = b.serve(letters, angles)
+        self.assertEqual([x or "?" for x in found], expected.split())
+
+    def test_a_crossing(self):
+        self.check("lsr", [-90, 0, 90], "l s r")
+        self.check("ls", [-90, 0, 90], "l s ?")
+        self.check("scr", [0, 40, 95], "s c r")
+
+    def test_a_fork_goes_by_order(self):
+        self.check("sc", [0, 6], "s c")
+        self.check("bc", [-3, 3], "b c")
+        self.check("bs", [-6, 0], "b s")
+        self.check("bs", [0, 7], "b s")
+        self.check("sr", [0, 6], "s r")
+
+    def test_what_is_not_sure_is_not_said(self):
+        # Tres flechas y dos ramas: la del medio puede ser de las dos.
+        self.check("bsc", [-4, 5], "b c")
+        self.check("bsc", [-5, 15], "b c")
+        # Más ramas que flechas.
+        self.check("bs", [-3, 2, 8], "? ? ?")
+        # Dos ramas iguales y una sola flecha.
+        self.check("s", [0, 6], "? ?")
+
+    def test_an_arrow_to_a_place_that_is_not_a_street(self):
+        self.assertEqual(b.serve("sr", [0]), (["s"], "r"))
+        self.check("lr", [90], "r")
+
+    def test_two_streets_to_the_same_side_share_the_arrow(self):
+        self.check("sr", [0, 35, 90], "s r r")
+
+
+class Junctions(unittest.TestCase):
+    def test_a_crossing(self):
+        streets = town(
+            (lanes("left|through|through;right"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(0, 0), (0, 300)]),
+            ({}, [(-300, 0), (0, 0), (300, 0)]),
+        )
+        self.assertEqual(exits(streets), {"l|s|sr": "l:-90 s:0 r:90"})
+
+    def test_an_avenue_with_two_roads(self):
+        # Se dobla a la izquierda en la segunda calzada.
+        streets = town(
+            (lanes("left|through|right"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(0, 0), (0, 20), (0, 300)]),
+            (ONE_WAY, [(-300, 0), (0, 0), (300, 0)]),
+            (ONE_WAY, [(300, 20), (0, 20), (-300, 20)]),
+        )
+        self.assertEqual(exits(streets), {"l|s|r": "l:-70 s:0 r:90"})
+
+    def test_the_street_before_is_another_place(self):
+        # El carril de la izquierda es para la primera calle, no para la otra.
+        streets = town(
+            (lanes("left|through|through"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(0, 0), (0, 80), (0, 300)]),
+            (ONE_WAY, [(0, 0), (-300, 0)]),
+            (ONE_WAY, [(0, 80), (-300, 80)]),
+        )
+        self.assertEqual(exits(streets), {"l|s|s": "l:-90 s:0"})
+
+    def test_an_exit_of_a_freeway(self):
+        streets = town(
+            ({"highway": "motorway", "turn:lanes": "through|through|through;slight_right|slight_right"}, [(0, -500), (0, 0)]),
+            ({"highway": "motorway"}, [(0, 0), (0, 600)]),
+            ({"highway": "motorway_link", **ONE_WAY}, [(0, 0), (4, 60), (20, 160), (60, 300)]),
+        )
+        self.assertEqual(exits(streets), {"s|s|sc|c": "s:0 c:10"})
+
+    def test_two_branches_that_cross_later(self):
+        # La de la izquierda pasa después por debajo de la otra.
+        streets = town(
+            (lanes("slight_left|through"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(0, 0), (-8, 40), (-6, 80), (60, 200)]),
+            (ONE_WAY, [(0, 0), (4, 40), (4, 80), (-60, 200)]),
+        )
+        found = next(iter(b.records(streets)))[4].split(",")
+        self.assertTrue(found[0].startswith("b-8:"), found)
+        self.assertTrue(found[1].startswith("s4:"), found)
+
+    def test_the_only_way_is_to_turn(self):
+        # A la izquierda se entra a un parqueo, que no está en el mapa.
+        streets = town(
+            (lanes("left|right|right"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(0, 0), (300, 0)]),
+        )
+        self.assertEqual(exits(streets), {"l|r|r": "r:90"})
+
+    def test_a_ramp_to_turn_and_the_corner(self):
+        streets = town(
+            (lanes("through|through|right"), [(0, -300), (0, 0)]),
+            ({}, [(0, 0), (0, 40), (0, 300)]),
+            (ONE_WAY, [(0, 0), (10, 25), (40, 40)]),
+            ({}, [(-300, 40), (0, 40), (40, 40), (300, 40)]),
+        )
+        self.assertEqual([exit.split(":")[0] for exit in exits(streets)["s|s|r"].split()], ["?", "s", "r", "r"])
+
+    def test_nothing_in_a_circle(self):
+        streets = town(
+            (lanes("left;through|through;right"), [(0, -300), (0, 0)]),
+            ({"junction": "roundabout"}, [(0, 0), (20, 20), (0, 40), (-20, 20), (0, 0)]),
+            ({}, [(0, 40), (0, 300)]),
+        )
+        self.assertEqual(exits(streets), {})
+
+    def test_the_last_lanes_before_the_crossing_count(self):
+        streets = town(
+            (lanes("|through|right"), [(0, -300), (0, -40)]),
+            (lanes("left|through|through|right"), [(0, -40), (0, 0)]),
+            ({}, [(0, 0), (0, 300)]),
+            ({}, [(-300, 0), (0, 0), (300, 0)]),
+        )
+        self.assertEqual(exits(streets), {"l|s|s|r": "l:-90 s:0 r:90"})
+
+    def test_when_every_lane_goes_there_is_nothing_to_say(self):
+        streets = town(
+            (lanes("through|through"), [(0, -300), (0, 0)]),
+            ({}, [(0, 0), (0, 300)]),
+            (ONE_WAY, [(-300, 0), (0, 0)]),
+        )
+        self.assertEqual(exits(streets), {})
+
+
+class Files(unittest.TestCase):
+    def test_two_states_say_the_same_place_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            one, two = os.path.join(folder, "a.txt"), os.path.join(folder, "b.txt")
+            with open(one, "w") as file:
+                file.write("38.52000,-97.50000,0,l|s,l-40:0,s0:40\n")
+            with open(two, "w") as file:
+                file.write("38.52000,-97.50000,0,l|s,l-40:0,s0:40:0:80\n39.10000,-97.40000,90,s|r,s40:0:80:0,r0:-40\n")
+            output = os.path.join(folder, "trozos")
+            b.join(output, [one, two])
+            self.assertEqual(sorted(os.listdir(output)), ["N38W098.bin", "N39W098.bin"])
+            with open(os.path.join(output, "N38W098.bin"), "rb") as file:
+                text = zlib.decompress(file.read(), -15).decode()
+            self.assertEqual(text, "2\n52000,50000,0,l|s,l-40:0,s0:40:0:80\n")
 
 
 if __name__ == "__main__":
