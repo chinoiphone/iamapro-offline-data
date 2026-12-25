@@ -57,7 +57,16 @@ jobs:
           sudo apt-get install -y -qq osmium-tool
           python3 -m pip install -q osmium
           python3 -m unittest scripts/test_build_lanes.py
-      - name: Descargar y sacar los carriles, con las calles que salen de cada cruce
+      - id: week
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      # Las calles de esta semana, para no bajarlas otra vez si se repite.
+      - uses: actions/cache@v4
+        id: streets
+        with:
+          path: calles.osm.pbf
+          key: calles-${{ matrix.state }}-${{ steps.week.outputs.week }}
+      - name: Descargar las calles
+        if: steps.streets.outputs.cache-hit != 'true'
         env:
           STATE: ${{ matrix.state }}
         run: |
@@ -73,6 +82,10 @@ jobs:
           kinds=$kinds,motorway_link,trunk_link,primary_link,secondary_link,tertiary_link,service
           osmium tags-filter state.osm.pbf "w/highway=$kinds" -o calles.osm.pbf --overwrite
           rm state.osm.pbf
+      - name: Sacar los carriles, con las calles que salen de cada cruce
+        env:
+          STATE: ${{ matrix.state }}
+        run: |
           ls -la calles.osm.pbf
           python3 scripts/build_lanes.py estado "carriles-${STATE}.txt" calles.osm.pbf
           ls -la "carriles-${STATE}.txt"

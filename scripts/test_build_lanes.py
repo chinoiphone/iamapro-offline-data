@@ -212,6 +212,28 @@ class Junctions(unittest.TestCase):
         )
         self.assertEqual(exits(streets), {"l|s|s|r": "l:-90 s:0 r:90"})
 
+    def test_the_lanes_ended_before_the_crossing(self):
+        # El carril de la izquierda era para un parqueo, que no está en el mapa.
+        def street(after):
+            return town(
+                (lanes("left|through|through", lanes="3"), [(0, -300), (0, -90)]),
+                ({**ONE_WAY, **after}, [(0, -90), (0, 0)]),
+                ({}, [(0, 0), (0, 300)]),
+                ({}, [(-300, 0), (0, 0), (300, 0)]),
+            )
+        self.assertEqual(exits(street({"lanes": "2"})), {})
+        self.assertEqual(exits(street({})), {})
+        self.assertEqual(exits(street({"lanes": "3"})), {"l|s|s": "l:-90 s:0 ?:90"})
+
+    def test_the_crossing_itself_is_another_piece(self):
+        streets = town(
+            (lanes("left|through|through", lanes="3"), [(0, -300), (0, -15)]),
+            ({**ONE_WAY, "lanes": "2"}, [(0, -15), (0, 0)]),
+            ({}, [(0, 0), (0, 300)]),
+            ({}, [(-300, 0), (0, 0), (300, 0)]),
+        )
+        self.assertEqual(exits(streets), {"l|s|s": "l:-90 s:0 ?:90"})
+
     def test_when_every_lane_goes_there_is_nothing_to_say(self):
         streets = town(
             (lanes("through|through"), [(0, -300), (0, 0)]),
