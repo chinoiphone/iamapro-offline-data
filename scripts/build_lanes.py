@@ -31,6 +31,7 @@ rombo), g de guagua, n cerrado o que se acaba. Los de bicicleta no salen.
 """
 import collections
 import functools
+import itertools
 import json
 import math
 import os
@@ -636,8 +637,18 @@ def exits(streets, way, side, reached, is_before=False):
         return sorted(branches, key=functools.cmp_to_key(compare))
 
     def cuts_of(arrows):
-        cuts = [(arrows[:i], arrows[i:]) for i in range(1, len(arrows))]
-        return [cut for cut in cuts if cut[0] != "u"]
+        """Las maneras de repartir las flechas entre dos ramas. Mandan los carriles, que
+        van en orden: a la derecha de uno que lleve a la segunda no puede haber otro que
+        solo lleve a la primera."""
+        order = sorted(arrows, key=lambda x: next(i for i, lane in enumerate(lanes) if x in lane))
+        cuts = ["".join(sorted(part, key=ORDER.index)) for i in range(1, len(order)) for part in (order[:i], order[i:])]
+
+        def is_right(cut):
+            each = [{x in cut[1] for x in lane} for lane in lanes]
+            return cut[0] != "u" and not any(
+                True in one and other == {False} for one, other in itertools.combinations(each, 2))
+
+        return [cut for cut in zip(cuts[::2], cuts[1::2]) if is_right(cut)]
 
     def taken(chosen):
         """Cuántos carriles tienen alguna de esas flechas, y cuántos solo esas."""
@@ -711,7 +722,21 @@ def exits(streets, way, side, reached, is_before=False):
             for i, angle in enumerate(angles):
                 if not served[i] and abs(ANGLES[arrow]) >= 90 and angle * ANGLES[arrow] >= 40 * abs(ANGLES[arrow]):
                     served[i] = arrow
+        # Si acaban en la misma calle; si no, el que solo dobla ya se fue por el ramal.
+        only = {x for lane in lanes if "s" not in lane for x in lane}
+        for i, b in enumerate(found):
+            for ramp, arrows in zip(found, list(served)):
+                if (ramp["steps"] and is_ramp(ramp) and abs(ramp["angle"]) < 130
+                        and ramp["before"] < b["before"] and not meet(ramp, b)):
+                    served[i] = "".join(x for x in served[i] if x not in only.intersection(arrows))
         return served, lost
+
+    def meet(a, b):
+        """¿Acaban las dos en la misma calle?"""
+        one, two = a["points"], b["points"]
+        while one and two and one[0] == two[0]:
+            one, two = one[1:], two[1:]
+        return bool(one and two) and (len(set(one) & set(two)) > 1 or one[-1] in two or two[-1] in one)
 
     found = split([], options, 0.0, None)
     found += [{"steps": [], "before": 0.0, "points": points, "known": SHAPE[0], "angle": angle, "aside": "yes"}

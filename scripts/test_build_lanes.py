@@ -286,14 +286,57 @@ class Junctions(unittest.TestCase):
             (lanes("right", lanes="1"), [(0, 20), (8, 30), (40, 34), (300, 34)])))
         self.assertEqual(found["l|r"].split()[0][0] + found["l|r"].split()[1][0], "lr")
 
+    def test_the_ramp_goes_to_another_place_than_the_corner(self):
+        # Garden State Parkway con la NJ 72: el de la derecha se va por el ramal; a la
+        # vuelta de después, que lleva a otra carretera, van los que siguen.
+        found = exits(town(
+            (lanes("left|left|through|right", lanes="4"), [(0, -300), (0, 0)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (18, 36), (30, 90), (30, 500)]),
+            (lanes("left|left|through", lanes="3"), [(0, 0), (0, 40)]),
+            (ONE_WAY, [(0, 40), (0, 500)]), (ONE_WAY, [(0, 40), (40, 20), (500, 20)]),
+            (ONE_WAY, [(0, 40), (-40, 40), (-500, 40)])))
+        self.assertEqual(found["l|l|s|r"], "l:-45 s:0 r:5 ?:60")
+        # Pero si el ramal acaba en la misma calle, es el carril para doblar.
+        found = exits(town(
+            (lanes("left|through|right", lanes="3"), [(0, -300), (0, 0)]),
+            ({"highway": "primary_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (12, 20), (40, 40)]),
+            (lanes("left|through", lanes="2"), [(0, 0), (0, 40)]),
+            ({}, [(0, 40), (0, 500)]), ({}, [(-500, 40), (0, 40), (40, 40), (500, 40)])))
+        self.assertEqual(found["l|s|r"], "l:-45 s:0 r:40 r:45")
+
+    def test_the_lanes_go_in_order_and_not_the_arrows(self):
+        # Hattiesburg: el último, «un poco a la derecha», es el del ramal; el de
+        # «derecha» que va a su lado sigue hasta el cruce.
+        found = exits(town(
+            (lanes("left|left|through;right|right|slight_right", lanes="5"), [(0, -300), (0, 0)]),
+            (lanes("left|left|through|right", lanes="4"), [(0, 0), (-5, 40)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (12, 40), (60, 120), (60, 500)]),
+            ({}, [(-300, 40), (-5, 40), (300, 40)]), (ONE_WAY, [(-5, 40), (-8, 100), (-8, 500)])))
+        self.assertEqual(found["l|l|sr|r|c"], "l:-50 s:0 c:10 r:40")
+
+    def test_the_lanes_say_one_thing_and_the_arrows_another(self):
+        # Elizabeth: por la derecha se sale para dar la vuelta. No es seguir recto.
+        found = exits(town(
+            (lanes("left;through|reverse", lanes="2"), [(0, -300), (0, 0)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "1", "turn": "left;through"}, [(0, 0), (-4, 15), (6, 40), (6, 400)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (4, 10), (24, 20), (300, 20)])))
+        self.assertEqual(found["ls|u"].split()[1][0], "?")
+        # Louisville: el de la derecha no dice nada, y el otro dice «un poco a la
+        # derecha»: no hay manera de repartirlos.
+        found = exits(town(
+            (lanes("through;slight_right|", lanes="2"), [(0, -300), (0, 0)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (-10, 40), (-40, 140), (-40, 500)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "2"}, [(0, 0), (0, 500)])))
+        self.assertNotIn("s", found.get("sc|", "?:0").split()[0])
+
     def test_the_ramp_to_turn_and_the_corner_after_it(self):
         # El carril de doblar se va por el ramal; los demás siguen hasta la esquina.
         found = exits(town(
             (lanes("left|||right", lanes="4"), [(0, -300), (0, 0)]),
-            ({"highway": "primary_link", **ONE_WAY}, [(0, 0), (9, 40), (60, 60)]),
+            ({"highway": "primary_link", **ONE_WAY}, [(0, 0), (9, 18), (40, 30)]),
             ({**ONE_WAY, "lanes": "3"}, [(0, 0), (0, 30)]), ({**ONE_WAY, "lanes": "3"}, [(0, 30), (0, 400)]),
-            ({}, [(-300, 30), (0, 30), (300, 30)])))
-        self.assertEqual(found["l|||r"], "l:-60 s:0 r:40 r:60")
+            ({}, [(-300, 30), (0, 30), (40, 30), (300, 30)])))
+        self.assertEqual(found["l|||r"], "l:-60 s:0 r:50 r:60")
 
     def test_two_branches_that_cross_later(self):
         # La de la izquierda pasa después por debajo de la otra.

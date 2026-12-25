@@ -2,9 +2,10 @@
 """Comprueba los carriles con otra cosa que dice el mapa: a dónde lleva cada carril
 (`destination:lanes`) y a dónde va cada calle que sale (`destination`).
 
-Uso: check_lanes.py ESTADO.osm.pbf [cuántos enseñar]"""
+Uso: check_lanes.py ESTADO.osm.pbf [cuántos enseñar] [calles de los sitios malos.json]"""
 import collections
 import json
+import math
 import os
 import sys
 
@@ -43,8 +44,25 @@ def places_by_lane(tags, side, count):
     return found if all(found) else None
 
 
+def far(point, line):
+    """Metros de un punto a una línea."""
+    best = math.inf
+    for (x1, y1), (x2, y2) in zip(line, line[1:]):
+        dx, dy = x2 - x1, y2 - y1
+        along = max(0, min(1, ((point[0] - x1) * dx + (point[1] - y1) * dy) / (dx * dx + dy * dy))) if dx or dy else 0
+        best = min(best, math.dist(point, (x1 + along * dx, y1 + along * dy)))
+    return best
+
+
+def same_end(one, two):
+    """¿Acaban las dos salidas en la misma calle? (El ramal para doblar y la esquina.)"""
+    one, two = [(0, 0), *one], [(0, 0), *two]
+    return min(far(one[-1], two), far(two[-1], one)) < 15
+
+
 def check(streets, tags_of):
-    """[(cómo quedó, latitud, longitud, carriles, flechas nuestras, carriles del letrero)]"""
+    """Por cada salida: (cómo quedó, latitud, longitud, carriles, flechas nuestras,
+    carriles del letrero, forma). «otra calle»: encendemos alguno que lleva a otra."""
     for way in streets.ways:
         for text, side in streets.ways[way][4]:
             lanes = text.split("|")
@@ -61,45 +79,60 @@ def check(streets, tags_of):
             # Cada carril tiene que llevar a alguna, y las ramas ser distintas.
             if not all(map(any, zip(*by_lane))) or any(not any(good) for good in by_lane) or by_lane[0] == by_lane[1]:
                 continue
-            # Por cada una van los carriles de todo lo que sale después de ella. El de
-            # doblar es de la que sale por ese lado, aunque valga también para la
-            # esquina que viene detrás.
-            ours_by_step = [{x for a, _, _, later, first in found if first == [step] for x in a + later} for step in options]
-            order = [next((f[1] for f in found if f[4] == [step]), 0) for step in options]
-            left, right = order.index(min(order)), order.index(max(order))
-            for index, arrows in enumerate(ours_by_step):
-                arrows -= (ours_by_step[left] & set("al") if index != left else set())
-                arrows -= (ours_by_step[right] & set("rd") if index != right else set())
-            for good, arrows in zip(by_lane, ours_by_step):
-                ours = [b.is_good(lane, arrows) for lane in lanes] if arrows else []
+            for arrows, _, shape, later, first in found:
+                if len(first) != 1 or first[0] not in options:
+                    continue
+                good = by_lane[options.index(first[0])]
+                shown = "".join(sorted({*arrows, *later}, key=b.ORDER.index))
+                ours = [b.is_good(lane, shown) for lane in lanes] if shown else []
+                strange = [n for n, (a, c) in enumerate(zip(ours, good)) if a and not c]
                 if not any(ours):
                     how = "callado"
                 elif ours == good:
                     how = "igual"
-                elif all(a or not c for a, c in zip(ours, good)):
-                    how = "de más"
-                elif all(c or not a for a, c in zip(ours, good)):
-                    how = "de menos"
+                elif not strange:
+                    how = "parte"
                 else:
-                    how = "distinto"
-                shown = "".join(sorted(arrows, key=b.ORDER.index))
-                yield how, origin[0], origin[1], text, shown, "".join("x" if g else "-" for g in good)
+                    others = [step for step, row in zip(options, by_lane) if any(row[n] for n in strange)]
+                    how = "mismo fin" if all(
+                        any(same_end(shape, f[2]) for f in found if f[4] == [step]) for step in others) else "otra calle"
+                yield how, origin[0], origin[1], text, shown, "".join("x" if g else "-" for g in good), shape[:4]
 
 
-def main(path, shown=40):
-    tags_of = {}
-    add = b.Streets.add
+def main(path, shown=40, folder=None):
+    """Con `folder`: deja ahí las calles que rodean cada sitio malo, para mirarlo."""
+    tags_of, doors = {}, []
+    add, add_door = b.Streets.add, b.Streets.add_door
 
     def remember(self, way, tags, nodes):
         tags_of[way] = tags
         add(self, way, tags, nodes)
 
-    b.Streets.add = remember
-    found = list(check(b.read(path), tags_of))
+    def remember_door(self, tags, nodes):
+        doors.append((tags, nodes))
+        add_door(self, tags, nodes)
+
+    b.Streets.add, b.Streets.add_door = remember, remember_door
+    streets = b.read(path)
+    found = list(check(streets, tags_of))
     print(json.dumps(collections.Counter(how for how, *_ in found), ensure_ascii=False))
-    for how, lat, lon, *rest in [f for f in found if f[0] not in ("igual", "callado")][:shown]:
-        print(f"{how:9s} {lat:.5f},{lon:.5f}", *rest)
+    bad = [f for f in found if f[0] == "otra calle"]
+    for how, lat, lon, *rest in bad[:shown]:
+        print(f"{how} {lat:.5f},{lon:.5f}", *rest)
+    if folder:
+        places_ = [(lat, lon) for _, lat, lon, *_ in bad]
+
+        def is_near(points):
+            return any(abs(y - lat) < 0.0045 and abs(x - lon) < 0.006 for y, x in points for lat, lon in places_)
+
+        ways = [(way, tags_of[way], list(zip(w[0], w[1]))) for way, w in streets.ways.items() if is_near(w[1])]
+        ways += [(-n, tags, [(node[0], node[1:]) for node in nodes])
+                 for n, (tags, nodes) in enumerate(doors, 1) if is_near([node[1:] for node in nodes])]
+        with open(folder, "w") as file:
+            json.dump([{"id": way, "tags": tags, "nodes": [n for n, _ in nodes],
+                        "geometry": [{"lat": round(p[0], 6), "lon": round(p[1], 6)} for _, p in nodes]}
+                       for way, tags, nodes in ways], file, separators=(",", ":"))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40)
+    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40, *sys.argv[3:4])

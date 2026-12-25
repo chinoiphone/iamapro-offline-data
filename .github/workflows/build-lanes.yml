@@ -90,7 +90,7 @@ jobs:
           python3 scripts/build_lanes.py estado "carriles-${STATE}.txt" calles.osm.pbf
           ls -la "carriles-${STATE}.txt"
           # Comprobarlos con lo que dicen los letreros de cada carril.
-          python3 scripts/check_lanes.py calles.osm.pbf 200 > "letreros-${STATE}.txt"
+          python3 scripts/check_lanes.py calles.osm.pbf 400 "sitios-${STATE}.json" > "letreros-${STATE}.txt"
           head -1 "letreros-${STATE}.txt"
       - uses: actions/upload-artifact@v4
         with:
@@ -98,6 +98,7 @@ jobs:
           path: |
             carriles-${{ matrix.state }}.txt
             letreros-${{ matrix.state }}.txt
+            sitios-${{ matrix.state }}.json
           retention-days: 3
 
   publish:
