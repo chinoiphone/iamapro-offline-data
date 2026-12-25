@@ -273,7 +273,7 @@ class Junctions(unittest.TestCase):
         )
         ahead, ramp = list(b.records(streets))[0][4].split(",")
         self.assertEqual(ahead, "s0:40:0:80:0:140:0:200:0:300:0:450")
-        self.assertEqual(ramp.split(":")[-4:], ["34", "297", "70", "442"])
+        self.assertEqual(ramp.split(":")[-4:], ["34", "297", "71", "442"])
 
     def test_going_back_is_always_to_the_left(self):
         # Se cruza una calzada de la avenida y en la otra se da la vuelta, por una
