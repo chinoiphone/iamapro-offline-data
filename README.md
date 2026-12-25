@@ -12,6 +12,13 @@ desde OpenFreeMap.
   Run workflow → estados separados por coma, con el nombre de Geofabrik:
   `florida,new-york,texas`).
 
+## Carriles
+
+El Release `us-carriles` dice hacia dónde va cada carril al llegar a un cruce o
+a una salida, en trozos de 1° × 2° (`N37W122.bin`). La app baja solo los de su
+ruta. Se preparan con la acción **Carriles (EE. UU.)**; el formato está en
+`scripts/build_lanes.py`.
+
 Datos © colaboradores de OpenStreetMap, bajo licencia ODbL
 (https://www.openstreetmap.org/copyright). Extractos de Geofabrik.
 

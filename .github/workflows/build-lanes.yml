@@ -1,0 +1,56 @@
+name: Carriles (EE. UU.)
+
+on:
+  workflow_dispatch:
+    inputs:
+      extract:
+        description: "Extracto de Geofabrik: «us» (todo EE. UU.) o uno suelto para probar («us/district-of-columbia»)"
+        required: true
+        default: us
+      tag:
+        description: "Release donde se publican (la app lee «us-carriles»); vacío: solo probar"
+        required: false
+        default: us-carriles
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iamapro-carriles
+  cancel-in-progress: false
+
+jobs:
+  lanes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liberar espacio
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - name: Herramientas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          python3 -m pip install -q osmium
+          python3 -m unittest scripts/test_build_lanes.py
+      - name: Descargar y quedarse con las calles que dicen sus carriles
+        env:
+          EXTRACT: ${{ inputs.extract }}
+        run: |
+          curl -fsSL --retry 5 --retry-delay 20 -o us.osm.pbf \
+            "https://download.geofabrik.de/north-america/${EXTRACT}-latest.osm.pbf"
+          ls -la us.osm.pbf
+          osmium tags-filter us.osm.pbf w/turn:lanes w/turn:lanes:forward w/turn:lanes:backward \
+            -o carriles.osm.pbf --overwrite
+          rm -f us.osm.pbf
+          ls -la carriles.osm.pbf
+      - name: Sacar los trozos
+        run: python3 scripts/build_lanes.py carriles.osm.pbf trozos | tee resumen.json
+      - name: Publicar
+        if: ${{ inputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: bash scripts/publish_lanes.sh trozos
