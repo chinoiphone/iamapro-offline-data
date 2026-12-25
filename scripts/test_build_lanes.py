@@ -262,8 +262,29 @@ class Junctions(unittest.TestCase):
         self.assertEqual(fork("left|||", (-2, 4, {"name": "400 South"}), (11, 1, ramp), name="400 South"), "s:0 ?:10")
         # Delaware: la autopista se queda con uno y el ramal se abre en dos.
         self.assertEqual(fork("none|right", (0, 1, {"name": "DE 1"}), (10, 2, ramp), name="DE 1"), "s:0 r:10")
-        # Si la cuenta no se sabe y las dos cosas pueden ser, no se dice.
-        self.assertIsNone(fork("none|slight_right", (-12, "", {}), (2, "", {"name": "US 290"}), name="US 290"))
+        # Laguna Niguel: el ramal de la derecha se ensancha al separarse.
+        self.assertEqual(fork("none|slight_right", (-4, 1, ramp), (1, 2, ramp)), "s:-5 c:0")
+        # Y si no cabe por orden (dos carriles para un ramal de uno), sigue la calle.
+        self.assertEqual(fork("none|none|slight_right", (-12, 1, ramp), (2, 3, {"name": "I 5"}), name="I 5"), "?:-10 s:0")
+
+    def test_the_street_opens_again_after_the_ramp(self):
+        # Fairfield: el de la derecha se va por el ramal; los otros dos siguen hasta el
+        # cruce, y ahí uno dobla y el otro puede seguir.
+        found = exits(town(
+            (lanes("left|left;through|right", lanes="3"), [(0, -300), (0, 0)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (20, 40), (200, 80)]),
+            (lanes("left|left;through", lanes="2"), [(0, 0), (-8, 40)]),
+            ({}, [(-300, 40), (-8, 40)]), (ONE_WAY, [(-8, 40), (40, 90), (40, 400)])))
+        self.assertEqual(found["l|ls|r"], "l:-50 s:10 r:65")
+
+    def test_a_fork_after_a_bend(self):
+        # San Diego: el ramal llega en curva, y las dos ramas quedan a la derecha de
+        # como se venía; la primera es la de la izquierda.
+        found = exits(town(
+            (lanes("left|right", lanes="2"), [(-300, 0), (-30, 0), (-10, 6), (0, 20)]),
+            (lanes("left", lanes="1"), [(0, 20), (2, 32), (0, 200)]),
+            (lanes("right", lanes="1"), [(0, 20), (8, 30), (40, 34), (300, 34)])))
+        self.assertEqual(found["l|r"].split()[0][0] + found["l|r"].split()[1][0], "lr")
 
     def test_the_ramp_to_turn_and_the_corner_after_it(self):
         # El carril de doblar se va por el ramal; los demás siguen hasta la esquina.

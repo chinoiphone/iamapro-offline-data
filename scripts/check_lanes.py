@@ -5,7 +5,6 @@
 Uso: check_lanes.py ESTADO.osm.pbf [cuántos enseñar]"""
 import collections
 import json
-import math
 import os
 import sys
 
@@ -54,23 +53,26 @@ def check(streets, tags_of):
             found = reached and b.exits(streets, way, side, reached)
             if not found:
                 continue
-            origin = reached[0][-1]
-            options = []
-            for step in reached[1]:
-                point = b.along(streets.walk(step, 100)[0], 40)
-                if point:
-                    options.append((places(tags_of[step[0]], step[2]), (
-                        (point[1] - origin[1]) * 111320 * math.cos(math.radians(origin[0])), (point[0] - origin[0]) * 111320)))
-            if len(options) < 2 or not all(names for names, _ in options):
+            origin, options = reached[0][-1], reached[1]
+            names = [places(tags_of[step[0]], step[2]) for step in options]
+            if len(options) < 2 or not all(names):
                 continue
-            by_lane = [[bool(lane & names) for lane in said] for names, _ in options]
+            by_lane = [[bool(lane & some) for lane in said] for some in names]
             # Cada carril tiene que llevar a alguna, y las ramas ser distintas.
             if not all(map(any, zip(*by_lane))) or any(not any(good) for good in by_lane) or by_lane[0] == by_lane[1]:
                 continue
-            for good, (_, point) in zip(by_lane, options):
-                arrows, _, shape, later = min(found, key=lambda f: math.dist(f[2][0], point))
-                ours = [b.is_good(lane, arrows + later) for lane in lanes] if arrows + later else []
-                if not any(ours) or math.dist(shape[0], point) > 4:
+            # Por cada una van los carriles de todo lo que sale después de ella. El de
+            # doblar es de la que sale por ese lado, aunque valga también para la
+            # esquina que viene detrás.
+            ours_by_step = [{x for a, _, _, later, first in found if first == [step] for x in a + later} for step in options]
+            order = [next((f[1] for f in found if f[4] == [step]), 0) for step in options]
+            left, right = order.index(min(order)), order.index(max(order))
+            for index, arrows in enumerate(ours_by_step):
+                arrows -= (ours_by_step[left] & set("al") if index != left else set())
+                arrows -= (ours_by_step[right] & set("rd") if index != right else set())
+            for good, arrows in zip(by_lane, ours_by_step):
+                ours = [b.is_good(lane, arrows) for lane in lanes] if arrows else []
+                if not any(ours):
                     how = "callado"
                 elif ours == good:
                     how = "igual"
@@ -80,7 +82,8 @@ def check(streets, tags_of):
                     how = "de menos"
                 else:
                     how = "distinto"
-                yield how, origin[0], origin[1], text, arrows + later, "".join("x" if g else "-" for g in good)
+                shown = "".join(sorted(arrows, key=b.ORDER.index))
+                yield how, origin[0], origin[1], text, shown, "".join("x" if g else "-" for g in good)
 
 
 def main(path, shown=40):
