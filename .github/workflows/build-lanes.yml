@@ -89,10 +89,15 @@ jobs:
           ls -la calles.osm.pbf
           python3 scripts/build_lanes.py estado "carriles-${STATE}.txt" calles.osm.pbf
           ls -la "carriles-${STATE}.txt"
+          # Comprobarlos con lo que dicen los letreros de cada carril.
+          python3 scripts/check_lanes.py calles.osm.pbf 200 > "letreros-${STATE}.txt"
+          head -1 "letreros-${STATE}.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: carriles-${{ matrix.state }}
-          path: carriles-${{ matrix.state }}.txt
+          path: |
+            carriles-${{ matrix.state }}.txt
+            letreros-${{ matrix.state }}.txt
           retention-days: 3
 
   publish:
@@ -110,7 +115,7 @@ jobs:
       - name: Juntar los trozos
         run: |
           ls estados | wc -l
-          python3 scripts/build_lanes.py juntar trozos estados/*.txt | tee resumen.json
+          python3 scripts/build_lanes.py juntar trozos estados/carriles-*.txt | tee resumen.json
       - uses: actions/upload-artifact@v4
         with:
           name: trozos

@@ -224,6 +224,56 @@ class Junctions(unittest.TestCase):
             (lanes("||"), [(0, 0), (6, 40), (7, 150), (7, 700)])))
         self.assertEqual(found["l|||"], "l:-55 s:0")
 
+    def test_the_lanes_that_come_and_the_ones_that_leave(self):
+        """Lugares de verdad: la cuenta de los carriles dice si la calle se abre en
+        dos (cada uno por su lado) o si sigue entera y le sale un ramal."""
+        def fork(text, left, right, **tags):
+            """Cada rama: (ángulo, carriles, más etiquetas)."""
+            ways = [(lanes(text, lanes=str(text.count("|") + 1), **tags), [(0, -300), (0, 0)])]
+            for angle, count, more in (left, right):
+                a = math.radians(angle)
+                ways.append(({**ONE_WAY, "lanes": str(count), **more},
+                             [(0, 0)] + [(round(d * math.sin(a), 1), round(d * math.cos(a), 1)) for d in (50, 500)]))
+            return exits(town(*ways)).get(b.encode(text))
+
+        ramp = {"highway": "motorway_link"}
+        # Austin: dos ramales de un carril, aunque uno se llame igual.
+        self.assertEqual(fork("none|slight_right", (-12, 1, ramp), (2, 1, {**ramp, "name": "US 290"}),
+                              name="US 290", highway="motorway_link"), "s:-10 c:0")
+        # San Juan: la que se llama igual se queda con uno de los tres.
+        self.assertEqual(fork("|through;slight_right|slight_right", (-13, 2, {"name": "PR-26"}), (4, 1, {"name": "PR-1"}),
+                              name="PR-1"), "s:-15 c:5")
+        # Denver: el del medio vale para las dos.
+        self.assertEqual(fork("none|through;slight_right|slight_right", (-5, 2, ramp), (2, 2, {"name": "46th"}),
+                              name="46th"), "s:-5 c:0")
+        # Sacramento: el carril sin flecha es el del ramal.
+        self.assertEqual(fork("left|left|", (1, 2, {"name": "Airport"}), (27, 1, {"highway": "secondary_link"}),
+                              name="Airport"), "l:0 s:25")
+        # Wilmington: el de doblar es el de la calle que tuerce después.
+        self.assertEqual(fork("left||slight_right", (-8, 1, {"name": "Rogers"}), (5, 2, {"name": "Market"}),
+                              name="Market"), "l:-10 sc:5")
+        # Washington: tres por la izquierda y dos por la derecha, y uno vale para las dos.
+        self.assertEqual(fork("left;through|through|through;right|right", (-24, 3, {"name": "Suitland"}),
+                              (0, 2, {"name": "Capitol"}), name="Capitol"), "s:-25 r:0")
+        # Pensilvania: una calle de dos sentidos, con un carril en cada uno.
+        self.assertEqual(fork("left;through|right", (-21, 2, {"oneway": "no", "ref": "PA 926"}), (-2, 1, ramp),
+                              name="Street Road"), "s:-20 r:0")
+        # Salt Lake City: siguen los cuatro y sale un ramal, del que no se dice nada.
+        self.assertEqual(fork("left|||", (-2, 4, {"name": "400 South"}), (11, 1, ramp), name="400 South"), "s:0 ?:10")
+        # Delaware: la autopista se queda con uno y el ramal se abre en dos.
+        self.assertEqual(fork("none|right", (0, 1, {"name": "DE 1"}), (10, 2, ramp), name="DE 1"), "s:0 r:10")
+        # Si la cuenta no se sabe y las dos cosas pueden ser, no se dice.
+        self.assertIsNone(fork("none|slight_right", (-12, "", {}), (2, "", {"name": "US 290"}), name="US 290"))
+
+    def test_the_ramp_to_turn_and_the_corner_after_it(self):
+        # El carril de doblar se va por el ramal; los demás siguen hasta la esquina.
+        found = exits(town(
+            (lanes("left|||right", lanes="4"), [(0, -300), (0, 0)]),
+            ({"highway": "primary_link", **ONE_WAY}, [(0, 0), (9, 40), (60, 60)]),
+            ({**ONE_WAY, "lanes": "3"}, [(0, 0), (0, 30)]), ({**ONE_WAY, "lanes": "3"}, [(0, 30), (0, 400)]),
+            ({}, [(-300, 30), (0, 30), (300, 30)])))
+        self.assertEqual(found["l|||r"], "l:-60 s:0 r:40 r:60")
+
     def test_two_branches_that_cross_later(self):
         # La de la izquierda pasa después por debajo de la otra.
         streets = town(

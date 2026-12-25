@@ -128,6 +128,17 @@ def lane_count(tags, side):
     return int(count) if count.isdigit() else None
 
 
+def lanes_beyond(tags, side):
+    """Cuántos carriles tendrá una calle a la que se entra. Si no lo dice: uno en un
+    ramal, y la mitad donde se va en los dos sentidos."""
+    count, all_lanes = lane_count(tags, side), tags.get("lanes", "")
+    if count:
+        return count
+    if direction(tags) == 0:
+        return int(all_lanes) // 2 if all_lanes.isdigit() and int(all_lanes) % 2 == 0 else None
+    return 1 if tags.get("highway", "").endswith("_link") else None
+
+
 def only_arrow(tags, side):
     """Las flechas de una calle de un solo carril en ese sentido (1: como está
     dibujada)."""
@@ -242,7 +253,8 @@ class Streets:
             [n[0] for n in nodes], [(n[1], n[2]) for n in nodes], direction(tags), is_circle(tags),
             approaches(tags), (lane_count(tags, 1), lane_count(tags, -1)),
             tags.get("highway", "").endswith("_link"), tags.get("name") or tags.get("ref"),
-            {side: only_arrow(tags, side) for side in (1, -1)})
+            {side: only_arrow(tags, side) for side in (1, -1)},
+            {side: lanes_beyond(tags, side) for side in (1, -1)})
         for index, node in enumerate(nodes):
             self.at[node[0]].append((way, index))
 
@@ -317,6 +329,10 @@ class Streets:
     def is_ramp(self, step):
         return self.ways[step[0]][6]
 
+    def size(self, step):
+        """Cuántos carriles tiene en ese sentido; nada si no se sabe."""
+        return self.ways[step[0]][9][step[2]]
+
     def name(self, step):
         return self.ways[step[0]][7]
 
@@ -370,27 +386,28 @@ class Streets:
 # --------------------------------------------------------- Qué flecha va a dónde
 
 @functools.lru_cache(maxsize=200_000)
-def assign(arrows, angles, aside=(), maybe=()):
+def assign(arrows, angles, aside=(), maybe=(), known=()):
     """Reparte las flechas distintas (de izquierda a derecha) entre las salidas
     (igual), sin cruzarse. `aside`: las salidas que se apartan de la calle, a las que
     no lleva el carril de seguir recto; `maybe`: los ramales que salen casi igual de
-    rectos. Devuelve, por salida, las flechas seguras, y las que no encontraron
-    salida."""
+    rectos; `known`: las parejas (flecha, salida) que ya se saben. Devuelve, por
+    salida, las flechas seguras, y las que no encontraron salida."""
     NO_EXIT, NO_ARROW, SHARED, DOUBT = 60, 40, 30, 12
     best = {}
     # En una bifurcación todo va casi recto y manda el orden: el primer carril va
     # por la primera rama y el último por la última.
     is_fork = 2 <= len(angles) <= len(arrows) and max(angles) - min(angles) < 40 and max(map(abs, angles)) < 40
-    fixed = {}
+    fixed = {arrows.index(arrow): exit for arrow, exit in known}
+    is_fork = is_fork and not known
     # Con una flecha por rama, aunque diga «izquierda» y «derecha».
     if is_fork and (arrows[0] in "bs" or len(arrows) == len(angles)):
         fixed[0] = 0
     if is_fork and (arrows[-1] in "sc" or len(arrows) == len(angles)):
         fixed[len(arrows) - 1] = len(angles) - 1
     straight = fixed.get(arrows.index("s")) if "s" in arrows else None
-    if straight in maybe:
+    if straight in maybe and not known:
         return ("",) * len(angles), ""  # El orden dice una cosa y el mapa otra.
-    if straight in aside:
+    if straight in aside and not known:
         fixed = {}
 
     def explore(index, first, chosen, cost):
@@ -406,7 +423,7 @@ def assign(arrows, angles, aside=(), maybe=()):
         if index not in fixed:
             explore(index + 1, first, chosen + (None,), cost + NO_EXIT)
         for exit in [fixed[index]] if index in fixed else range(first, len(angles)):
-            if arrows[index] != "s" or exit not in aside:
+            if index in fixed or arrows[index] != "s" or exit not in aside:
                 explore(index + 1, exit, chosen + (exit,), cost + abs(ANGLES[arrows[index]] - angles[exit]))
 
     explore(0, 0, (), 0)
@@ -421,15 +438,17 @@ def assign(arrows, angles, aside=(), maybe=()):
     return tuple(result), lost
 
 
-def serve(letters, angles, aside=(), maybe=()):
+def serve(letters, angles, aside=(), maybe=(), known=()):
     """Las flechas que llevan a cada salida, y las que no llevan a ninguna."""
     arrows = tuple(x for x in ORDER if x in ANGLES and x in letters)
-    each = assign(arrows, tuple(angles), tuple(aside), tuple(maybe))
+    each = assign(arrows, tuple(angles), tuple(aside), tuple(maybe), tuple(known))
     # Varias calles al mismo lado y una sola flecha: vale para todas (el ramal
     # para doblar a la derecha y la esquina de después).
     groups = []
     for index, angle in enumerate(angles):
         side = -1 if angle <= -25 else 1 if angle >= 25 else 0
+        if any(exit == index and ANGLES[arrow] * side <= 0 for arrow, exit in known):
+            side = 0
         kinds = [x for x in arrows if ANGLES[x] * side > 0]
         if side and len(kinds) == 1 and groups and groups[-1][0] == side:
             groups[-1][1].append(index)
@@ -441,7 +460,8 @@ def serve(letters, angles, aside=(), maybe=()):
     nearest = tuple(min((angles[i] for i in members), key=lambda a: abs(a - want))
                     for (_, members), want in zip(groups, wanted))
     served, lost = assign(arrows, nearest, *(
-        tuple(i for i, (_, members) in enumerate(groups) if set(members) <= set(some)) for some in (aside, maybe)))
+        tuple(i for i, (_, members) in enumerate(groups) if set(members) <= set(some)) for some in (aside, maybe)),
+        tuple((arrow, next(i for i, (_, members) in enumerate(groups) if exit in members)) for arrow, exit in known))
     # Si así una flecha se queda sin calle, es que una de ellas es la suya: la
     # calle por la que se sigue derecho hace una curva.
     if len(each[1]) < len(lost):
@@ -533,6 +553,8 @@ def exits(streets, way, side, reached, is_before=False):
     origin, heading = trail[-1], Streets.heading(trail)
     arriving = (way, None, side)
     letters, count = streets.arrows_of(arriving), len(streets.lanes_of(arriving))
+    # El que se acaba no llega al cruce.
+    lanes = [painted(lane) or "s" for lane in streets.lanes_of(arriving) if CLOSED not in lane]
 
     def branch(steps, before):
         """`steps`: los pasos hasta la salida; `before`: metros hasta ahí."""
@@ -547,6 +569,58 @@ def exits(streets, way, side, reached, is_before=False):
         if angle > 150 and side_of(origin, heading, ahead) < 3:
             angle -= 360
         return {"steps": steps, "before": before, "points": points, "known": known + before, "angle": angle}
+
+    # De izquierda a derecha: por el ángulo, y dos ramas casi iguales por el lado
+    # hacia el que se van separando.
+    def compare(a, b):
+        if abs(a["angle"] - b["angle"]) >= 35:
+            return a["angle"] - b["angle"]
+        # Donde se separan, no más allá: después una puede pasar por debajo.
+        for distance in (20, 30, 40, 60, 80, 110, 140, 200):
+            one, two = along(a["points"], distance), along(b["points"], distance)
+            if one and two:
+                gap = side_of(origin, heading, one) - side_of(origin, heading, two)
+                if abs(gap) >= 2:
+                    return gap
+        a["same"] = b["same"] = True
+        return 0
+
+    def by_count(branches):
+        """Lo que dice la cuenta de los carriles cuando la calle se abre en dos. Si se
+        los reparten, los de la izquierda van por la primera: deja en cada rama sus
+        flechas (`share`). Devuelve la rama por la que siguen todos, si la hay."""
+        if len(branches) != 2 or doors or max(abs(b["angle"]) for b in branches) >= 40 or not compare(*branches):
+            return None
+        pair = sorted(branches, key=functools.cmp_to_key(compare))
+        sizes = [streets.size(b["steps"][-1]) for b in pair]
+        if None in sizes or sum(sizes) < len(lanes):
+            return None
+
+        def fits(cut, is_exact=False):
+            """¿Caben? Un carril con flechas para las dos puede ir o no por cada una."""
+            for chosen, size in zip(cut, sizes):
+                some, only = (sum(how(x in chosen for x in lane) for lane in lanes) for how in (any, all))
+                if not (some if is_exact else only) <= size <= some:
+                    return False
+            return True
+
+        arrows = [x for x in ORDER if any(x in lane for lane in lanes)]
+        cuts = [cut for cut in ((arrows[:i], arrows[i:]) for i in range(1, len(arrows))) if cut[0] != ["u"] and fits(cut)]
+        if len(cuts) > 1:
+            cuts = [cut for cut in cuts if fits(cut, is_exact=True)] or cuts
+        if len(cuts) == 1:
+            for b, chosen in zip(pair, cuts[0]):
+                chosen = [x for x in chosen if x in ANGLES]
+                # Si por ahí se sigue recto, el de doblar es para más allá.
+                b["share"] = "".join([x for x in chosen if abs(ANGLES[x]) < 90] or chosen)
+        whole = [b for b, size in zip(pair, sizes) if size >= len(lanes)]
+        return whole[0] if len(whole) == 1 and not cuts else None
+
+    def is_soft(same, other):
+        """¿Hay una flecha «un poco a la derecha» (o a la izquierda) que puede ser la
+        de la calle que sigue, porque lo otro sale por el otro lado?"""
+        arrows = "".join(x for x in ORDER if x in ANGLES and x in letters)
+        return compare(other, same) < 0 if arrows.endswith("c") else arrows.startswith("b") and compare(other, same) > 0
 
     def same_street(branches):
         """De las que salen de un cruce, la que es la misma calle: la más recta, si
@@ -574,18 +648,30 @@ def exits(streets, way, side, reached, is_before=False):
         """Las ramas de un cruce. Si la calle sigue, el carril de seguir recto no es
         para lo que sale de ella, aunque haya una flecha por rama."""
         branches = [branch(steps + [o], before) for o in options]
+        whole = None if steps else by_count(branches)
         same = same_street(branches)
-        equal = near(same, branches, abs(same["angle"]) + 10) if same else []
+        if whole is not min(branches, key=lambda b: abs(b["angle"])) or same not in (None, whole):
+            whole = None
+        same = whole or same
+        equal = near(same, branches, abs(same["angle"]) + 10) if same and not whole else []
         for b in branches:
             b["aside"] = aside
             if same and b is not same and b not in equal:
-                b["aside"] = "yes"
+                b["aside"] = "yes" if whole or not is_soft(same, b) else "maybe"
             elif b in equal and is_ramp(b) and not is_ramp(same):
-                b["aside"] = "yes" if streets.arrows_of(same["steps"][-1]) else "maybe"
+                b["aside"] = "yes" if streets.arrows_of(same["steps"][-1]) and not is_soft(same, b) else "maybe"
         return branches
 
     def serve_all(angles):
-        return serve(letters, angles, *([i for i, b in enumerate(found) if b["aside"] == how] for how in ("yes", "maybe")))
+        known = [(arrow, i) for i, b in enumerate(found) for arrow in b.get("share", "")]
+        served, lost = serve(letters, angles, *(
+            [i for i, b in enumerate(found) if b["aside"] == how] for how in ("yes", "maybe")), known)
+        # El ramal para doblar y la esquina de después: el mismo carril.
+        for arrow, exit in known:
+            for i, angle in enumerate(angles):
+                if not served[i] and abs(ANGLES[arrow]) >= 90 and angle * ANGLES[arrow] >= 40 * abs(ANGLES[arrow]):
+                    served[i] = arrow
+        return served, lost
 
     found = split([], options, 0.0, None)
     found += [{"steps": [], "before": 0.0, "points": points, "known": SHAPE[0], "angle": angle, "aside": "yes"}
@@ -595,7 +681,7 @@ def exits(streets, way, side, reached, is_before=False):
     for _ in range(4):
         found.sort(key=lambda b: b["angle"])
         lost = serve_all([b["angle"] for b in found])[1]
-        straight = min(found, key=lambda b: abs(b["angle"]))
+        straight = min(found, key=lambda b: ("s" not in b.get("share", "s"), abs(b["angle"])))
         if abs(straight["angle"]) > 30:
             break
         steps, walked, more = list(straight["steps"]), straight["before"], None
@@ -619,24 +705,17 @@ def exits(streets, way, side, reached, is_before=False):
         if not more:
             break
         found.remove(straight)
-        found += split(steps, more, walked, straight["aside"])
+        added = split(steps, more, walked, straight["aside"])
+        ahead = [b for b in added if abs(b["angle"]) < 40]
+        if len(ahead) == 1 and "share" in straight:
+            # Los de doblar ya pueden ser para la esquina.
+            ahead[0]["share"] = "".join(x for x in straight["share"] if abs(ANGLES[x]) < 90)
+        elif "share" in straight:
+            for b in found:
+                b.pop("share", None)
+        found += added
         if len(found) > 7:
             return None
-
-    # De izquierda a derecha: por el ángulo, y dos ramas casi iguales por el lado
-    # hacia el que se van separando.
-    def compare(a, b):
-        if abs(a["angle"] - b["angle"]) >= 35:
-            return a["angle"] - b["angle"]
-        # Donde se separan, no más allá: después una puede pasar por debajo.
-        for distance in (20, 30, 40, 60, 80, 110, 140, 200):
-            one, two = along(a["points"], distance), along(b["points"], distance)
-            if one and two:
-                gap = side_of(origin, heading, one) - side_of(origin, heading, two)
-                if abs(gap) >= 2:
-                    return gap
-        a["same"] = b["same"] = True
-        return 0
 
     found.sort(key=functools.cmp_to_key(compare))
     if any(b.get("same") for b in found):
