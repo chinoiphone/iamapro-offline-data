@@ -8,8 +8,8 @@ on:
         required: true
         default: us
       tag:
-        description: "Release donde se publican (la app lee «us-carriles»); vacío: solo probar"
-        required: false
+        description: "Release donde se publican (la app lee «us-carriles»); «ninguno»: solo probar"
+        required: true
         default: us-carriles
 
 permissions:
@@ -104,7 +104,7 @@ jobs:
           path: trozos
           retention-days: 7
       - name: Publicar
-        if: ${{ inputs.tag != '' }}
+        if: ${{ inputs.tag != 'ninguno' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
