@@ -171,6 +171,59 @@ class Junctions(unittest.TestCase):
         )
         self.assertEqual(exits(streets), {"s|s|sc|c": "s:0 c:10"})
 
+    def test_a_ramp_beside_the_same_street(self):
+        # Una flecha por rama no quiere decir que la calle recta sea la de doblar:
+        # sigue con los mismos carriles y se dobla en la esquina de después.
+        ramp = ({"highway": "primary_link", **ONE_WAY}, [(0, 0), (22, 30), (90, 80)])
+        corner = [(ONE_WAY, [(0, 45), (0, 400)]), ({}, [(-300, 45), (0, 45)])]
+        same = (lanes("left|||"), [(0, 0), (0, 45)])
+        found = exits(town((lanes("left||"), [(0, -300), (0, 0)]), same, ramp, *corner))
+        self.assertEqual(found["l||"], "l:-40 s:0 ?:35")
+        # Sin saber los carriles de la que sigue, tampoco.
+        found = exits(town((lanes("left||"), [(0, -300), (0, 0)]), (ONE_WAY, [(0, 0), (0, 45)]), ramp, *corner))
+        self.assertEqual(found["l||"], "l:-40 s:0 ?:35")
+
+    def test_a_ramp_long_before_the_corner(self):
+        # La esquina de doblar está lejos: hasta ahí sirven todos y no hay nada que decir.
+        found = exits(town(
+            (lanes("left|left||||"), [(0, -300), (0, 0)]), (lanes("left|left|||"), [(0, 0), (0, 700)]),
+            ({"highway": "trunk_link", **ONE_WAY}, [(0, 0), (8, 40), (60, 120), (300, 300)])))
+        self.assertNotIn("l|l||||", found)
+
+    def test_a_ramp_almost_as_straight_as_the_street(self):
+        ramp = ({"highway": "trunk_link", **ONE_WAY}, [(0, 0), (-5, 40), (-60, 300)])
+        street = [(0, 0), (1, 40), (40, 700)]
+        arriving = (lanes("through;right|right", name="Parkway"), [(0, -300), (0, 0)])
+        # El orden dice una cosa y los nombres, otra: no se dice nada.
+        self.assertEqual(exits(town(arriving, ramp, ({**ONE_WAY, "name": "Parkway"}, street))), {})
+        # Con los carriles de la que sigue, está claro.
+        found = exits(town((lanes("left||"), [(0, -300), (0, 0)]), (lanes("left||"), street),
+                           ({"highway": "trunk_link", **ONE_WAY}, [(0, 0), (9, 40), (120, 300)]),
+                           ({}, [(40, 700), (-300, 700)]), (ONE_WAY, [(40, 700), (40, 900)])))
+        self.assertNotIn("s:25", found.get("l||", ""))
+
+    def test_the_street_ahead_is_only_to_turn(self):
+        # La calle H de Washington: la que se llama igual es de un carril, y dobla.
+        found = exits(town(
+            (lanes("left|none", name="H"), [(0, -300), (0, 0)]),
+            ({**ONE_WAY, "name": "H", "turn:lanes": "left"}, [(0, 0), (0, 50), (0, 300)]),
+            ({**ONE_WAY, "name": "Benning"}, [(0, 0), (12, 40), (90, 300)])))
+        self.assertEqual(found["l|"], "l:0 s:15")
+
+    def test_a_circle_where_every_street_has_the_same_name(self):
+        name = {**ONE_WAY, "name": "Circle"}
+        found = exits(town((lanes("|through;slight_right", name="Circle"), [(0, -300), (0, 0)]),
+                           (name, [(0, 0), (-30, 33), (-60, 200)]), (name, [(0, 0), (4, 40), (60, 200)])))
+        self.assertEqual(found["|sc"], "s:-40 c:10")
+
+    def test_the_lane_to_turn_apart_from_the_street(self):
+        # Aquí sí: el carril de doblar va por su lado desde antes de la esquina.
+        found = exits(town(
+            (lanes("left|||"), [(0, -300), (0, 0)]),
+            ({"highway": "primary_link", **lanes("left|left")}, [(0, 0), (-3, 40), (-4, 150), (-60, 200), (-400, 210)]),
+            (lanes("||"), [(0, 0), (6, 40), (7, 150), (7, 700)])))
+        self.assertEqual(found["l|||"], "l:-55 s:0")
+
     def test_two_branches_that_cross_later(self):
         # La de la izquierda pasa después por debajo de la otra.
         streets = town(
