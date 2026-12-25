@@ -42,6 +42,12 @@ def exits(streets):
     return found
 
 
+def only(streets):
+    """{carriles: «flechas y carriles de cada salida»}"""
+    return {lanes: " ".join(exit.rstrip("-0123456789:") or "?" for exit in shown.split(","))
+            for _, _, _, lanes, shown in b.records(streets)}
+
+
 ONE_WAY = {"oneway": "yes"}
 
 
@@ -322,12 +328,69 @@ class Junctions(unittest.TestCase):
             ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (4, 10), (24, 20), (300, 20)])))
         self.assertEqual(found["ls|u"].split()[1][0], "?")
         # Louisville: el de la derecha no dice nada, y el otro dice «un poco a la
-        # derecha»: no hay manera de repartirlos.
-        found = exits(town(
+        # derecha». A la rama de la izquierda solo llega el primero.
+        streets = town(
             (lanes("through;slight_right|", lanes="2"), [(0, -300), (0, 0)]),
             ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (-10, 40), (-40, 140), (-40, 500)]),
-            ({"highway": "motorway_link", **ONE_WAY, "lanes": "2"}, [(0, 0), (0, 500)])))
-        self.assertNotIn("s", found.get("sc|", "?:0").split()[0])
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "2"}, [(0, 0), (0, 500)]))
+        self.assertEqual(only(streets), {"sc|": "sA sc"})
+
+    def test_the_same_arrow_goes_to_two_streets(self):
+        # Colorado Springs: dos carriles de doblar a la derecha. Uno sigue hasta el
+        # cruce y el otro se va por el ramal: la flecha no lo dice, la cuenta sí.
+        ramp = {"highway": "motorway_link", **ONE_WAY}
+        streets = town(
+            (lanes("left|left|right|right", lanes="4", highway="motorway_link"), [(0, -300), (0, 0)]),
+            (lanes("left|left|right", lanes="3", highway="motorway_link"), [(0, 0), (-3, 40), (-3, 500)]),
+            ({**ramp, "lanes": "1"}, [(0, 0), (15, 36), (60, 90), (500, 90)]))
+        self.assertEqual(only(streets), {"l|l|r|r": "lrABC rD"})
+        # Columbus: los dos dicen lo mismo, y cada uno va a una calle.
+        streets = town(
+            (lanes("slight_right|slight_right", lanes="2", highway="motorway_link"), [(0, -300), (0, 0)]),
+            ({**ramp, "lanes": "1"}, [(0, 0), (-2, 40), (-60, 200)]), ({**ramp, "lanes": "1"}, [(0, 0), (8, 40), (90, 200)]))
+        self.assertEqual(only(streets), {"c|c": "cA cB"})
+        # Cincinnati: tres calles, y cada carril a la suya.
+        streets = town(
+            (lanes("left|||through|through;right", lanes="5"), [(0, -300), (0, 0)]),
+            ({"highway": "residential", **ONE_WAY, "lanes": "1"}, [(0, 0), (-22, 30), (-60, 60)]),
+            ({**ramp, "lanes": "1"}, [(0, 0), (-10, 38), (-60, 160)]),
+            (lanes("|through|through;right", lanes="3"), [(0, 0), (4, 40), (4, 400)]))
+        self.assertEqual(only(streets), {"l|||s|sr": "l sB srCDE"})
+
+    def test_the_same_arrow_and_the_corner_after_the_ramp(self):
+        # Golden: el tercero llega hasta el cruce, y desde ahí puede doblar; el último
+        # ya se fue por el ramal.
+        streets = town(
+            (lanes("left|left|left;through;right|right", lanes="4", highway="motorway_link"), [(0, -300), (0, 0)]),
+            (lanes("left|left|left;through;right", lanes="3", highway="motorway_link"), [(0, 0), (0, 40)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (12, 38), (60, 120), (60, 500)]),
+            ({}, [(-400, 40), (0, 40), (400, 40)]), (ONE_WAY, [(0, 40), (0, 500)]))
+        self.assertEqual(only(streets)["l|l|lsr|r"], "l s rD rC")
+        # Mill Creek: lo mismo si la que sigue no tiene pintadas las suyas.
+        streets = town(
+            (lanes("left|left;through;right|right", lanes="3", highway="motorway_link"), [(0, -300), (0, 0)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "2"}, [(0, 0), (0, 40)]),
+            (lanes("right", lanes="1", highway="motorway_link"), [(0, 0), (12, 38), (60, 120), (60, 500)]),
+            ({}, [(-400, 40), (0, 40), (400, 40)]), (ONE_WAY, [(0, 40), (0, 500)]))
+        self.assertEqual(only(streets)["l|lsr|r"], "l s rC rB")
+
+    def test_a_lane_without_arrow_beside_the_one_that_opens(self):
+        # Las Vegas: el del medio vale para las dos; el último, que no dice nada, no
+        # sigue recto: va a la derecha del que se aparta.
+        streets = town(
+            (lanes("|through;slight_right|", lanes="3", highway="motorway_link"), [(0, -300), (0, 0)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "2"}, [(0, 0), (0, 500)]),
+            ({"highway": "motorway_link", **ONE_WAY, "lanes": "4"}, [(0, 0), (16, 37), (90, 200)]))
+        self.assertEqual(only(streets), {"|sc|": "sAB scBC"})
+
+    def test_the_count_alone_is_not_enough(self):
+        # Dos carriles para doblar y un ramal que dice tener uno: si la otra calle no
+        # tiene pintado que por ella también se dobla, puede estar mal contado.
+        streets = town(
+            (lanes("through|through|right|right", lanes="4"), [(0, -300), (0, 0)]),
+            ({**ONE_WAY, "lanes": "3"}, [(0, 0), (0, 500)]),
+            ({"highway": "primary_link", **ONE_WAY, "lanes": "1"}, [(0, 0), (15, 36), (60, 90), (500, 90)]))
+        self.assertEqual(only(streets), {"s|s|r|r": "s r"})
 
     def test_the_ramp_to_turn_and_the_corner_after_it(self):
         # El carril de doblar se va por el ramal; los demás siguen hasta la esquina.
@@ -500,7 +563,7 @@ class Files(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(output)), ["N38W098.bin", "N39W098.bin"])
             with open(os.path.join(output, "N38W098.bin"), "rb") as file:
                 text = zlib.decompress(file.read(), -15).decode()
-            self.assertEqual(text, "2\n52000,50000,0,l|s,l-40:0,s0:40:0:80\n")
+            self.assertEqual(text, "3\n52000,50000,0,l|s,l-40:0,s0:40:0:80\n")
 
 
 if __name__ == "__main__":

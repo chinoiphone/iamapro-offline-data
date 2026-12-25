@@ -15,7 +15,7 @@ cuál toma la ruta.
 Salen trozos de 1° × 2° (`N37W122.bin`: de la latitud 37 a la 38 y de la longitud
 -122 a la -120), comprimidos (deflate). Dentro, texto:
 
-    2                                          versión
+    3                                          versión
     33490,10913,145,l|s|s|sr,l-39:8,s22:33:45:66,r31:-25
         latitud y longitud donde se separan los caminos, desde la esquina del
         trozo (cienmilésimas de grado); rumbo con el que se llega; carriles, de
@@ -23,6 +23,9 @@ Salen trozos de 1° × 2° (`N37W122.bin`: de la latitud 37 a la 38 y de la long
         no haber) y por dónde pasa a los 40, 80, 140, 200, 300 y 450 m (metros al
         este y al norte), los que hagan falta para no confundirla con otra: otros
         mapas separan una salida de autopista hasta 200 m más adelante.
+    33490,10913,145,l|l|r|r,lrABC-2:40,rD6:40
+        Con la misma flecha se puede ir a dos calles. Si no basta con ella, detrás van
+        los carriles, en mayúsculas: A es el primero de la izquierda.
 
 Flechas: a izquierda cerrada, l izquierda, b izquierda suave, s recto, c derecha
 suave, r derecha, d derecha cerrada, u vuelta en U. Un carril vacío no tiene
@@ -554,14 +557,16 @@ def just_before(streets, way, side, lanes, letters):
 def exits(streets, way, side, reached, is_before=False):
     """Las salidas del sitio al que llega una calle con carriles (`reached`: ver
     `junction`), de izquierda a derecha: [(flechas, ángulo, forma, flechas para más
-    allá, por dónde empieza)]; nada si no se sabe. `is_before`: empieza antes de que se
-    acabe la calle."""
+    allá, por dónde empieza, sus carriles si no basta con las flechas)]; nada si no se
+    sabe. `is_before`: empieza antes de que se acabe la calle."""
     trail, options, doors = reached
     origin, heading = trail[-1], Streets.heading(trail)
     arriving = (way, None, side)
     letters, count = streets.arrows_of(arriving), len(streets.lanes_of(arriving))
     # El que se acaba no llega al cruce.
-    lanes = [painted(lane) or "s" for lane in streets.lanes_of(arriving) if CLOSED not in lane]
+    said = streets.lanes_of(arriving)
+    places = [i for i, lane in enumerate(said) if CLOSED not in lane]
+    lanes = [painted(said[i]) or "s" for i in places]
 
     # El rumbo con que se llega: el de los últimos metros, que puede venir en curva.
     arrival = bearing(along(trail[::-1], 10) or trail[0], origin)
@@ -613,13 +618,75 @@ def exits(streets, way, side, reached, is_before=False):
             """¿Caben? Un carril con flechas para las dos puede ir o no por cada una."""
             return all((some if is_exact else only) <= size <= some for (some, only), size in zip(map(taken, cut), sizes))
 
-        cuts = [cut for cut in cuts_of(arrows) if fits(cut)]
+        in_order = cuts_of(arrows) if len(pair) == 2 else []
+        cuts = [cut for cut in in_order if fits(cut)]
+        exact = [cut for cut in cuts if fits(cut, is_exact=True)]
+        if len(exact) != 1 and by_lanes(pair, sizes):
+            return None
         if len(cuts) > 1:
-            cuts = [cut for cut in cuts if fits(cut, is_exact=True)] or cuts
+            cuts = exact or cuts
         if len(cuts) == 1:
             share(pair, cuts[0])
         whole = [b for b, size in zip(pair, sizes) if size >= len(lanes)]
+        if len(pair) == 2 and not cuts:
+            # Ninguna flecha separa las dos ramas, o a una le tocan más de los que caben. Si
+            # por una caben todos, la otra se lleva el de su orilla si está pintado para eso.
+            is_over = all(any(only > size for (_, only), size in zip(map(taken, cut), sizes)) for cut in in_order)
+            edge = lanes[-1 if whole == [pair[0]] else 0]
+            if is_over and (not in_order or not whole or edge != "s") and by_edges(pair, sizes):
+                return None
         return whole[0] if len(whole) == 1 and not cuts else None
+
+    def by_lanes(branches, sizes):
+        """Si entre todas las ramas tienen justo los carriles que llegan, los primeros van
+        por la primera, y así: una flecha puede llevar a dos (dos carriles de doblar, y
+        uno se va por el ramal). Dice si se pudo."""
+        ends = list(itertools.accumulate(sizes))
+        if ends[-1] != len(lanes):
+            return False
+        is_said = all(streets.has_lanes(b["steps"][-1], size) for b, size in zip(branches, sizes))
+        return give(branches, [set(range(end - size, end)) for end, size in zip(ends, sizes)], is_said)
+
+    def by_edges(pair, sizes):
+        """Los que van seguro por cada rama: los de cada orilla, aunque no se sepa dónde
+        se corta. El de al lado, si cabe y tiene pintadas dos flechas, también."""
+        count = len(lanes)
+        cuts = [(i, j) for i in range(1, count + 1) for j in (i - 1, i) if i <= sizes[0] and 1 <= count - j <= sizes[1]]
+        if len(arrows) < 2 or not cuts:
+            return False
+        end, start = min(i for i, _ in cuts), max(j for _, j in cuts)
+        if any(i > end for i, _ in cuts) and len(lanes[end]) > 1:
+            end += 1
+        if any(j < start for _, j in cuts) and len(lanes[start - 1]) > 1:
+            start -= 1
+        return give(pair, [set(range(end)), set(range(start, count))], True)
+
+    def give(branches, parts, is_said):
+        """Le da a cada rama sus carriles. Una flecha para doblar en dos ramas hace falta
+        que la diga también una de las dos calles; si todos los carriles dicen lo mismo,
+        basta con la cuenta."""
+        letters = [{x for i in part for x in lanes[i]} for part in parts]
+        for one, two in itertools.combinations(range(len(parts)), 2):
+            alone = [{lanes[i] for i in parts[k] - parts[m]} for k, m in ((one, two), (two, one))]
+            twice = {x for x in letters[one] & letters[two] if x != "s" and x in alone[0] | alone[1]}
+            is_painted = all(any(x in streets.arrows_of(branches[k]["steps"][-1]) for k in (one, two)) for x in twice)
+            if not (is_painted if len(set(lanes)) > 1 else is_said):
+                return False
+            is_said = is_said or bool(twice)
+        if not is_said:
+            return False
+        for index, (b, part) in enumerate(zip(branches, parts)):
+            # La flecha de la otra rama, en el carril que tiene las dos, no es la de esta;
+            # salvo que esta calle la tenga pintada, o sea de doblar: es para más allá.
+            others = {x for some in letters[:index] + letters[index + 1:] for x in some if abs(ANGLES.get(x, 180)) < 90}
+            others -= set(streets.arrows_of(b["steps"][-1]))
+            away = others & set("c" if index == 0 else "b" if index == len(parts) - 1 else "")
+            some = next((letters[index] - strange for strange in (others, away)
+                         if all((letters[index] - strange) & set(lanes[i]) for i in part)), letters[index])
+            b["lanes"] = tuple(sorted(part))
+            b["share"] = "".join(x for x in ORDER if x in some)
+            b["own"] = "".join(x for x in b["share"] if abs(ANGLES.get(x, 180)) < 90)
+        return True
 
     def share(pair, cut):
         for b, chosen in zip(pair, cut):
@@ -628,11 +695,11 @@ def exits(streets, way, side, reached, is_before=False):
             b["own"] = "".join(x for x in chosen if abs(ANGLES.get(x, 180)) < 90) or chosen.replace("u", "")
 
     def fork(branches):
-        """Las dos ramas de una calle que se abre, de izquierda a derecha."""
+        """Las ramas de una calle que se abre, de izquierda a derecha."""
         leaving = [b["leaving"] for b in branches]
-        if len(branches) != 2 or doors or max(map(abs, leaving)) >= 60 or max(leaving) - min(leaving) >= 60:
+        if len(branches) < 2 or doors or max(map(abs, leaving)) >= 60 or max(leaving) - min(leaving) >= 60:
             return []
-        if not compare(*branches):
+        if not all(compare(one, two) for one, two in itertools.combinations(branches, 2)):
             return []
         return sorted(branches, key=functools.cmp_to_key(compare))
 
@@ -712,7 +779,25 @@ def exits(streets, way, side, reached, is_before=False):
                 b["aside"] = "yes" if streets.arrows_of(same["steps"][-1]) else "maybe"
         return branches
 
-    def serve_all(angles):
+    def serve_all(angles, is_last=False):
+        """Las flechas de cada salida, y por carriles repartidos, las que no llevan a
+        ninguna."""
+        served, lost = [""] * len(found), {}
+        for chosen in dict.fromkeys(b.get("lanes") for b in found):
+            members = [i for i, b in enumerate(found) if b.get("lanes") == chosen]
+            if chosen and is_last and len(members) == 1:
+                # Los suyos van por ahí. Si se sigue recto, el de doblar es para más allá.
+                b = found[members[0]]
+                served[members[0]] = b["own"] or b["share"].replace("u", "")
+                lost[chosen] = "".join(x for x in b["share"] if x not in served[members[0]])
+                continue
+            some, lost[chosen] = serve_some(
+                {x for i in chosen for x in lanes[i]} if chosen else letters, [found[i] for i in members], [angles[i] for i in members])
+            for i, arrow in zip(members, some):
+                served[i] = arrow
+        return served, lost
+
+    def serve_some(letters, found, angles):
         known = [(arrow, i) for i, b in enumerate(found) for arrow in b.get("own", "")]
         served, lost = serve(letters, angles, *(
             [i for i, b in enumerate(found) if b["aside"] == how] for how in ("yes", "maybe")), known,
@@ -743,14 +828,17 @@ def exits(streets, way, side, reached, is_before=False):
               for angle, points in doors]
     # El cruce entero: la otra calzada de la avenida que se cruza, la esquina que
     # viene después del ramal para doblar.
+    tried = set()
     for _ in range(4):
         found.sort(key=lambda b: b["angle"])
-        lost = serve_all([b["angle"] for b in found])[1]
+        missing = serve_all([b["angle"] for b in found])[1]
         # Por donde puede seguir lo que falta.
-        ahead = [b for b in found if set(b.get("share", "s")) & set(lost + "s")]
-        straight = min(ahead, key=lambda b: ("s" not in b.get("own", "s"), abs(b["angle"])), default=None)
+        ahead = [b for b in found if set(b.get("share", "s")) & set(missing[b.get("lanes")] + "s") and id(b) not in tried]
+        straight = min(ahead, key=lambda b: (
+            not missing[b.get("lanes")] if "lanes" in b else 0, "s" not in b.get("own", "s"), abs(b["angle"])), default=None)
         if not straight or abs(straight["angle"]) > 30:
             break
+        lost = missing[straight.get("lanes")]
         steps, walked, more = list(straight["steps"]), straight["before"], None
         while True:
             walked += meters(streets.point(steps[-1], 0), streets.point(steps[-1]))
@@ -769,6 +857,9 @@ def exits(streets, way, side, reached, is_before=False):
                     more = options
                 break
             steps.append(options[0])
+        if not more and "lanes" in straight:
+            tried.add(id(straight))
+            continue
         if not more:
             break
         found.remove(straight)
@@ -778,6 +869,8 @@ def exits(streets, way, side, reached, is_before=False):
             going_on = [b for b in added if abs(b["angle"]) < 40]
             for b in added:
                 b["share"] = straight["share"]
+                if "lanes" in straight:
+                    b["lanes"] = straight["lanes"]
                 b["own"] = "".join(x for x in straight["own"] if abs(ANGLES[x]) < 90) if going_on == [b] else ""
         found += added
         if len(found) > 7:
@@ -791,11 +884,21 @@ def exits(streets, way, side, reached, is_before=False):
     for b in found:
         highest = max(highest, b["angle"])
         angles.append(highest)
-    served, lost = serve_all(angles)
+    served, missing = serve_all(angles, is_last=True)
+    # El ramal para doblar y la esquina de después, si acaban en la misma calle.
+    for i, b in enumerate(found):
+        for ramp, some in zip(found, list(served)):
+            if (not served[i] and "lanes" in b and b["lanes"] != ramp["lanes"] and some and is_ramp(ramp)
+                    and abs(b["angle"]) >= 40 and ramp["before"] < b["before"] and meet(ramp, b)
+                    and all(ANGLES.get(x, 0) * b["angle"] > 0 for x in some)):
+                served[i], b["lanes"] = some, ramp["lanes"]
     # Y el carril para doblar más allá todavía sigue por la misma calle.
-    ahead = [b for b in found if b["steps"] and not b["aside"] and abs(b["angle"]) < 25]
-    same = min(ahead, key=lambda b: abs(b["angle"]), default=None)
-    later = "".join(x for x in lost if x in streets.arrows_of(same["steps"][0])) if same else ""
+    for chosen, lost in missing.items():
+        ahead = [b for b in found if b.get("lanes") == chosen and b["steps"] and not b["aside"]
+                 and abs(b["angle"]) < (60 if chosen else 25)]
+        same = min(ahead, key=lambda b: abs(b["angle"]), default=None)
+        if same:
+            same["later"] = "".join(x for x in lost if x in streets.arrows_of(same["steps"][0]))
 
     result = []
     for index, b in enumerate(found):
@@ -812,7 +915,8 @@ def exits(streets, way, side, reached, is_before=False):
                           round((point[0] - origin[0]) * 111320)))
             if distance >= need:
                 break
-        result.append((served[index], b["angle"], shape, later if b is same else "", b["steps"][:1]))
+        chosen = {places[i] for i in b["lanes"]} if "lanes" in b else None
+        result.append((served[index], b["angle"], shape, b.get("later", ""), b["steps"][:1], chosen))
     return result
 
 
@@ -840,10 +944,16 @@ def records(streets):
             again = before and exits(streets, way, side, before, is_before=True)
             if again and len(unserved(letters, again)) < len(lost):
                 reached, found = before, again
-            lanes = text.split("|")
-            ways = [("".join(sorted({*arrows, *later}, key=ORDER.index)), shape) for arrows, _, shape, later, _ in found]
+            lanes, ways, says = text.split("|"), [], False
+            for arrows, _, shape, later, _, chosen in found:
+                arrows = "".join(sorted({*arrows, *later}, key=ORDER.index))
+                good = [i for i, lane in enumerate(lanes) if arrows and is_good(lane, arrows)]
+                mine = [i for i in good if chosen is None or i in chosen]
+                says = says or 0 < len(mine) < len(lanes)
+                which = "".join(chr(ord("A") + i) for i in mine) if mine != good else ""
+                ways.append((arrows + which if mine else "", shape))
             # Si para todas da igual el carril, no hay nada que decir.
-            if not any(any(is_good(l, a) for l in lanes) and not all(is_good(l, a) for l in lanes) for a, _ in ways if a):
+            if not says:
                 continue
             trail = reached[0]
             lat, lon = trail[-1]
@@ -922,7 +1032,7 @@ def join(folder, sources):
     os.makedirs(folder, exist_ok=True)
     sizes = {}
     for name, found in cells.items():
-        text = "2\n" + "\n".join(",".join(map(str, k + (v,))) for k, v in sorted(found.items())) + "\n"
+        text = "3\n" + "\n".join(",".join(map(str, k + (v,))) for k, v in sorted(found.items())) + "\n"
         packer = zlib.compressobj(9, zlib.DEFLATED, -15)
         data = packer.compress(text.encode("ascii")) + packer.flush()
         with open(os.path.join(folder, name + ".bin"), "wb") as file:

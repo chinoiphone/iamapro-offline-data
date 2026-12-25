@@ -62,7 +62,7 @@ def same_end(one, two):
 
 def check(streets, tags_of):
     """Por cada salida: (cómo quedó, latitud, longitud, carriles, flechas nuestras,
-    carriles del letrero, forma). «otra calle»: encendemos alguno que lleva a otra."""
+    carriles que encendemos, los del letrero, forma). «otra calle»: encendemos alguno que lleva a otra."""
     for way in streets.ways:
         for text, side in streets.ways[way][4]:
             lanes = text.split("|")
@@ -79,12 +79,12 @@ def check(streets, tags_of):
             # Cada carril tiene que llevar a alguna, y las ramas ser distintas.
             if not all(map(any, zip(*by_lane))) or any(not any(good) for good in by_lane) or by_lane[0] == by_lane[1]:
                 continue
-            for arrows, _, shape, later, first in found:
+            for arrows, _, shape, later, first, chosen in found:
                 if len(first) != 1 or first[0] not in options:
                     continue
                 good = by_lane[options.index(first[0])]
                 shown = "".join(sorted({*arrows, *later}, key=b.ORDER.index))
-                ours = [b.is_good(lane, shown) for lane in lanes] if shown else []
+                ours = [b.is_good(lane, shown) and (chosen is None or i in chosen) for i, lane in enumerate(lanes)] if shown else []
                 strange = [n for n, (a, c) in enumerate(zip(ours, good)) if a and not c]
                 if not any(ours):
                     how = "callado"
@@ -96,7 +96,8 @@ def check(streets, tags_of):
                     others = [step for step, row in zip(options, by_lane) if any(row[n] for n in strange)]
                     how = "mismo fin" if all(
                         any(same_end(shape, f[2]) for f in found if f[4] == [step]) for step in others) else "otra calle"
-                yield how, origin[0], origin[1], text, shown, "".join("x" if g else "-" for g in good), shape[:4]
+                marks = "".join("x" if g else "-" for g in ours)
+                yield how, origin[0], origin[1], text, shown, marks, "".join("x" if g else "-" for g in good), shape[:4]
 
 
 def main(path, shown=40, folder=None):
