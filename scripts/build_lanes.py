@@ -140,6 +140,12 @@ def is_street(tags):
         tags.get("highway") == "service" and "name" in tags and "service" not in tags)
 
 
+def is_door(tags):
+    """La entrada de un parqueo: no es una calle, pero puede tener su carril."""
+    return tags.get("highway") == "service" and not is_street(tags) \
+        and tags.get("service") not in ("parking_aisle", "drive-through", "emergency_access", "slipway")
+
+
 def approaches(tags):
     """[(carriles, 1 si se va como está dibujada la calle, -1 si al revés)]"""
     if not is_street(tags):
@@ -217,6 +223,7 @@ class Streets:
     def __init__(self):
         self.ways = {}
         self.at = collections.defaultdict(list)
+        self.doors = collections.defaultdict(list)
 
     def add(self, way, tags, nodes):
         """`nodes`: [(número, latitud, longitud)]"""
@@ -227,6 +234,30 @@ class Streets:
             approaches(tags), (lane_count(tags, 1), lane_count(tags, -1)))
         for index, node in enumerate(nodes):
             self.at[node[0]].append((way, index))
+
+    def add_door(self, tags, nodes):
+        """La entrada de un parqueo, después de todas las calles."""
+        for index, node in enumerate(nodes):
+            if node[0] not in self.at:
+                continue
+            for side in (1, -1):
+                points = [(n[1], n[2]) for n in nodes[index::side]]
+                if len(points) > 1 and direction(tags) * side >= 0:
+                    self.doors[node[0]].append(points)
+
+    def doors_to(self, node, heading, lanes, options):
+        """Las entradas que tienen su carril: [(ángulo, puntos)]. Una por lado, si
+        hay una flecha hacia ahí y ninguna calle."""
+        streets = [turn(heading, self.leaving(o)) for o in options]
+        found = []
+        for side, letters in ((-1, "alb"), (1, "crd")):
+            if not any(x in letters for x in lanes) or any(angle * side > 30 for angle in streets):
+                continue
+            doors = [(turn(heading, bearing(d[0], along(d, 15) or d[-1])), d) for d in self.doors.get(node, ())]
+            doors = [d for d in doors if 45 <= d[0] * side <= 140]
+            if doors:
+                found.append(min(doors, key=lambda d: abs(abs(d[0]) - 90)))
+        return found
 
     def out(self, node, previous):
         """Por dónde se puede seguir: [(calle, índice, 1 o -1)]"""
@@ -253,6 +284,11 @@ class Streets:
         """¿Dice que tiene tantos carriles?"""
         way, _, side = step
         return self.ways[way][5][0 if side > 0 else 1] == count
+
+    def has_arrows(self, step, letters):
+        """¿Hay ahí un carril con alguna de esas flechas?"""
+        way, _, side = step
+        return any(sense == side and set(letters) & set(lanes) for lanes, sense in self.ways[way][4])
 
     def says_lanes(self, step):
         way, _, side = step
@@ -392,9 +428,11 @@ def side_of(origin, heading, point):
     return x * math.cos(angle) - y * math.sin(angle)
 
 
-def junction(streets, way, side, count):
-    """Donde se separan los caminos después de una calle con `count` carriles:
-    (puntos de la llegada, pasos que salen); nada si no se sabe."""
+def junction(streets, way, side, lanes):
+    """Donde se separan los caminos después de una calle con esos carriles:
+    (puntos de la llegada, pasos que salen, entradas de parqueos); nada si no se
+    sabe."""
+    count = len(lanes.split("|"))
     nodes, points, _, circle = streets.ways[way][:4]
     if circle:
         return None
@@ -410,10 +448,12 @@ def junction(streets, way, side, count):
         options = streets.out(node, previous)
         if not options or any(streets.ways[o[0]][3] for o in options):
             return None  # Se acaba, o es una rotonda.
+        heading = Streets.heading(trail)
+        doors = streets.doors_to(node, heading, lanes, options) if walked <= CROSSING else []
         # Con una sola salida que dobla, ahí es donde se dobla (los otros
         # carriles van a sitios que no están en el mapa).
-        if len(options) > 1 or abs(turn(Streets.heading(trail), streets.leaving(options[0]))) >= 40:
-            return trail, options
+        if len(options) > 1 or doors or abs(turn(heading, streets.leaving(options[0]))) >= 40:
+            return trail, options, doors
         step = options[0]
         if streets.says_lanes(step):
             return None  # Los carriles de esa mandan.
@@ -422,7 +462,7 @@ def junction(streets, way, side, count):
         walked += meters(trail[-2], trail[-1])
 
 
-def exits(streets, trail, options, letters):
+def exits(streets, trail, options, doors, letters):
     """[(flechas, ángulo, forma)] de izquierda a derecha; nada si no se sabe."""
     origin, heading = trail[-1], Streets.heading(trail)
 
@@ -437,6 +477,7 @@ def exits(streets, trail, options, letters):
                 "angle": turn(heading, bearing(start, ahead))}
 
     found = [branch([o], 0.0) for o in options]
+    found += [{"steps": [], "before": 0.0, "points": points, "known": SHAPE[0], "angle": angle} for angle, points in doors]
     # El cruce entero: la otra calzada de la avenida que se cruza, la esquina que
     # viene después del ramal para doblar.
     for _ in range(4):
@@ -450,7 +491,12 @@ def exits(streets, trail, options, letters):
             walked += meters(streets.point(steps[-1], 0), streets.point(steps[-1]))
             node, previous = streets.ends(steps[-1])
             options = streets.out(node, previous)
-            if walked > (80 if lost else 45) or not options or any(streets.ways[o[0]][3] for o in options):
+            reach = 45
+            if lost:
+                # Los carriles para doblar en la segunda calle pueden empezar antes
+                # de la primera, y siguen pintados entre las dos.
+                reach = 200 if all(streets.has_arrows(s, lost) for s in steps) else 80
+            if walked > reach or not options or any(streets.ways[o[0]][3] for o in options):
                 break
             says = any(streets.says_lanes(s) for s in steps)
             if len(options) > 1:
@@ -519,12 +565,12 @@ def records(streets):
     for way in streets.ways:
         for text, side in streets.ways[way][4]:
             split = text.split("|")
-            reached = junction(streets, way, side, len(split))
+            reached = junction(streets, way, side, text)
             if not reached:
                 continue
-            trail, options = reached
+            trail, options, doors = reached
             letters = "".join(sorted({x for lane in split for x in (painted(lane) or "s")}, key=ORDER.index))
-            found = exits(streets, trail, options, letters)
+            found = exits(streets, trail, options, doors, letters)
             if not found:
                 continue
             # Si para todas da igual el carril, no hay nada que decir.
@@ -563,6 +609,11 @@ def read(path):
         nodes = [(n.ref, n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
         if any(square(n[1], n[2]) in near for n in nodes):
             streets.add(way.id, tags, nodes)
+    ends = {way[0][-1 if side > 0 else 0] for way in streets.ways.values() for _, side in way[4]}
+    for way in ways():
+        if any(n.ref in ends for n in way.nodes) and is_door(dict(way.tags)):
+            streets.add_door(dict(way.tags), [
+                (n.ref, n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()])
     return streets
 
 

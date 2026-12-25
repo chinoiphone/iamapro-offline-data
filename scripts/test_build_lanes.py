@@ -14,13 +14,17 @@ import build_lanes as b
 def town(*ways):
     """Un pueblo inventado: ({etiquetas}, [(x, y) en metros]). Dos calles se unen
     donde comparten un punto."""
-    streets, numbers = b.Streets(), {}
+    streets, numbers, doors = b.Streets(), {}, []
     for index, (tags, points) in enumerate(ways):
         nodes = []
         for x, y in points:
             number = numbers.setdefault((x, y), len(numbers) + 1)
             nodes.append((number, 38.5 + y / 111320, -97.5 + x / (111320 * math.cos(math.radians(38.5)))))
+        if b.is_door(tags):
+            doors.append((tags, nodes))
         streets.add(index, {"highway": "primary", **tags}, nodes)
+    for tags, nodes in doors:
+        streets.add_door(tags, nodes)
     return streets
 
 
@@ -224,6 +228,39 @@ class Junctions(unittest.TestCase):
         self.assertEqual(exits(street({"lanes": "2"})), {})
         self.assertEqual(exits(street({})), {})
         self.assertEqual(exits(street({"lanes": "3"})), {"l|s|s": "l:-90 s:0 ?:90"})
+
+    def test_the_lane_of_a_parking_lot(self):
+        door = {"highway": "service"}
+        avenue = [
+            (lanes("left|through|through"), [(0, -300), (0, 0)]),
+            (ONE_WAY, [(0, 0), (0, 300)]),
+        ]
+        self.assertEqual(exits(town(*avenue, (door, [(0, 0), (-60, 0)]))), {"l|s|s": "l:-90 s:0"})
+        # Ese carril es para el parqueo y no para la calle de después.
+        after = (ONE_WAY, [(0, 60), (-300, 60)])
+        self.assertEqual(exits(town(
+            avenue[0], (ONE_WAY, [(0, 0), (0, 60), (0, 300)]), after, (door, [(0, 0), (-60, 0)]))),
+            {"l|s|s": "l:-90 s:0"})
+        # Solo se sale por ahí, o queda del otro lado, o ese carril es de una calle.
+        self.assertEqual(exits(town(*avenue, ({**door, **ONE_WAY}, [(-60, 0), (0, 0)]))), {})
+        self.assertEqual(exits(town(*avenue, (door, [(0, 0), (60, 0)]))), {})
+        self.assertEqual(exits(town(*avenue, (door, [(0, 0), (-60, 10)]), (ONE_WAY, [(0, 0), (-300, 0)]))),
+                         {"l|s|s": "l:-90 s:0"})
+
+    def test_the_lanes_to_turn_begin_before_the_bridge(self):
+        # En Texas: se cruza la calle de servicio, se pasa por debajo de la
+        # autopista y se dobla en la otra.
+        def bridge(between):
+            return exits(town(
+                (lanes("left|left|through|through"), [(0, -300), (0, 0)]),
+                (ONE_WAY, [(-300, 0), (0, 0), (300, 0)]),
+                (between, [(0, 0), (0, 120)]),
+                (ONE_WAY, [(0, 120), (0, 400)]),
+                (ONE_WAY, [(300, 120), (0, 120), (-300, 120)]),
+            ))["l|l|s|s"]
+        self.assertEqual(bridge(lanes("left|left|through")), "l:-35 s:0 ?:90")
+        # Si no se sabe que sean los mismos carriles, no se dice.
+        self.assertEqual(bridge(ONE_WAY), "s:0 ?:90")
 
     def test_the_crossing_itself_is_another_piece(self):
         streets = town(

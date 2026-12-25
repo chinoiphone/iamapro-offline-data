@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 16
       matrix:
         state: ${{ fromJSON(needs.plan.outputs.states) }}
     steps:
