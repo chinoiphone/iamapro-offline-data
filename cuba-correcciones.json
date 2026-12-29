@@ -1,5 +1,5 @@
 {
-  "nota": "Sentidos de calles de Cuba confirmados por quien las maneja a diario. Se aplican sobre OpenStreetMap cada vez que se hacen las rutas (scripts/corregir_cuba.py). Si OpenStreetMap cambia una de estas calles (la parte o le cambia los nodos), las rutas no se publican hasta revisarla.",
+  "nota": "Sentidos de calles de Cuba confirmados por quien las maneja a diario. Se aplican sobre OpenStreetMap cada vez que se hacen las rutas (scripts/corregir_cuba.py). Si OpenStreetMap cambia una de estas calles (la parte o le cambia los nodos), las rutas no se publican hasta revisarla. Las que llevan «clase» son calles de tierra por las que pasan carros y que OpenStreetMap da por cerradas: vuelven a tener la clase que tenían, de doble sentido.",
   "sentidos": [
     {
       "way": 25839418,
@@ -197,6 +197,56 @@
       "desde_nodo": 471236691,
       "hasta_nodo": 471597723,
       "sentido": "doble sentido",
+      "confirmado": "2026-12-29"
+    },
+    {
+      "way": 706536279,
+      "calle": "E",
+      "tramo": "de 2 a 4 (San Francisco de Paula, La Habana)",
+      "desde_nodo": 457475917,
+      "hasta_nodo": 457476024,
+      "sentido": "doble sentido",
+      "clase": "residential",
+      "confirmado": "2026-12-29"
+    },
+    {
+      "way": 134148634,
+      "calle": "8",
+      "tramo": "de 13 a 15 (Santa Cruz del Norte, Mayabeque)",
+      "desde_nodo": 1475251003,
+      "hasta_nodo": 1361712338,
+      "sentido": "doble sentido",
+      "clase": "residential",
+      "confirmado": "2026-12-29"
+    },
+    {
+      "way": 1126342187,
+      "calle": "Calle de tierra",
+      "tramo": "desde 4 (Bejucal, Mayabeque)",
+      "desde_nodo": 10299174861,
+      "hasta_nodo": 10299174860,
+      "sentido": "doble sentido",
+      "clase": "residential",
+      "confirmado": "2026-12-29"
+    },
+    {
+      "way": 233332984,
+      "calle": "Calle de tierra",
+      "tramo": "desde Los Barrenos (Ciego de Ávila)",
+      "desde_nodo": 2417287902,
+      "hasta_nodo": 3821470293,
+      "sentido": "doble sentido",
+      "clase": "service",
+      "confirmado": "2026-12-29"
+    },
+    {
+      "way": 888260765,
+      "calle": "Calle de tierra",
+      "tramo": "desde 4 (Las Tunas)",
+      "desde_nodo": 8258320592,
+      "hasta_nodo": 6630082560,
+      "sentido": "doble sentido",
+      "clase": "service",
       "confirmado": "2026-12-29"
     }
   ],
@@ -416,6 +466,30 @@
         -82.38363
       ],
       "max_m": 340
+    },
+    {
+      "nombre": "E, de 2 hacia 4 (San Francisco de Paula)",
+      "desde": [
+        23.074748,
+        -82.316436
+      ],
+      "hasta": [
+        23.073566,
+        -82.316316
+      ],
+      "max_m": 200
+    },
+    {
+      "nombre": "Calle de tierra, desde 4 (Las Tunas)",
+      "desde": [
+        20.840692,
+        -77.574344
+      ],
+      "hasta": [
+        20.840481,
+        -77.574421
+      ],
+      "max_m": 80
     }
   ]
 }
