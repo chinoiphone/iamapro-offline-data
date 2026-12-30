@@ -1,37 +1,293 @@
 {
   "schemaVersion": 1,
-  "version": "2026.12.10",
-  "osmDate": "2026-12-10T21:21:06Z",
-  "url": "https://github.com/chinoiphone/iamapro-offline-data/releases/download/cuba-routing-2026.12.10/cuba-routing.zip",
-  "byteCount": 38691549,
-  "sha256": "ebd45db820f1a4f8a18ee2b4d5898a497efe8228e3626bfc008406bb49c26383",
-  "tarByteCount": 104744960,
-  "tarSha256": "f17d51180f56a51dad2e51d265b74754d04897a0d3d3b23c0473af4ee4341fc9",
+  "version": "2026.12.27",
+  "osmDate": "2026-12-27T03:31:09Z",
+  "url": "https://github.com/chinoiphone/iamapro-offline-data/releases/download/cuba-routing-2026.12.27/cuba-routing.zip",
+  "byteCount": 38726198,
+  "sha256": "8e384cac7c722e6d19e4f0910818a94f3965a64b2b02fff50cc6c564b5332f15",
+  "tarByteCount": 104837120,
+  "tarSha256": "93399c9bddf542ff94b077e770a78dc5fc3e7da704a3e134b23d574da5345295",
   "engine": "3.6.3",
   "changes": [
     {
       "province": "La Habana",
-      "street": "Lombillo",
-      "change": "oneWay",
-      "way": 116715846,
-      "lat": 23.11852,
-      "lon": -82.395533
+      "street": "",
+      "change": "closed",
+      "way": 208730650,
+      "lat": 23.01833,
+      "lon": -82.461378
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "opened",
+      "way": 518639099,
+      "lat": 22.962865,
+      "lon": -82.37865
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 424668156,
+      "lat": 22.93453,
+      "lon": -82.385596
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 603488243,
+      "lat": 23.020186,
+      "lon": -82.495395
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 405045664,
+      "lat": 22.92485,
+      "lon": -82.385591
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 405049603,
+      "lat": 22.934553,
+      "lon": -82.386218
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 405049604,
+      "lat": 22.933788,
+      "lon": -82.388046
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 413142621,
+      "lat": 23.057201,
+      "lon": -82.293895
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 592901279,
+      "lat": 23.073987,
+      "lon": -82.308364
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 1026921202,
+      "lat": 23.079168,
+      "lon": -82.30362
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 1026921203,
+      "lat": 23.078834,
+      "lon": -82.302461
+    },
+    {
+      "province": "La Habana",
+      "street": "",
+      "change": "closed",
+      "way": 1026921265,
+      "lat": 23.077445,
+      "lon": -82.304124
+    },
+    {
+      "province": "La Habana",
+      "street": "4",
+      "change": "closed",
+      "way": 1254728899,
+      "lat": 22.931722,
+      "lon": -82.391871
+    },
+    {
+      "province": "La Habana",
+      "street": "95",
+      "change": "closed",
+      "way": 413142916,
+      "lat": 23.074012,
+      "lon": -82.308601
+    },
+    {
+      "province": "La Habana",
+      "street": "C",
+      "change": "opened",
+      "way": 1083566383,
+      "lat": 23.075547,
+      "lon": -82.317914
+    },
+    {
+      "province": "La Habana",
+      "street": "E",
+      "change": "closed",
+      "way": 405045650,
+      "lat": 22.93472,
+      "lon": -82.385125
+    },
+    {
+      "province": "La Habana",
+      "street": "Guadalupe",
+      "change": "twoWay",
+      "way": 38777692,
+      "lat": 23.098472,
+      "lon": -82.338667
+    },
+    {
+      "province": "La Habana",
+      "street": "Pasaje Primera",
+      "change": "opened",
+      "way": 117325423,
+      "lat": 23.097512,
+      "lon": -82.339298
+    },
+    {
+      "province": "La Habana",
+      "street": "Pasaje Segunda",
+      "change": "opened",
+      "way": 117325414,
+      "lat": 23.096436,
+      "lon": -82.338234
+    },
+    {
+      "province": "La Habana",
+      "street": "Rita",
+      "change": "twoWay",
+      "way": 38777691,
+      "lat": 23.096511,
+      "lon": -82.339924
+    },
+    {
+      "province": "La Habana",
+      "street": "San Pablo",
+      "change": "twoWay",
+      "way": 25839591,
+      "lat": 23.117366,
+      "lon": -82.382304
     },
     {
       "province": "La Habana",
       "street": "San Pedro",
       "change": "reversed",
       "way": 25839418,
-      "lat": 23.116732,
-      "lon": -82.383979
+      "lat": 23.117134,
+      "lon": -82.384519
     },
     {
       "province": "La Habana",
-      "street": "San Pedro",
+      "street": "Subirana",
+      "change": "closed",
+      "way": 685149554,
+      "lat": 23.067017,
+      "lon": -82.300827
+    },
+    {
+      "province": "Ciego de Ávila",
+      "street": "",
+      "change": "closed",
+      "way": 378743916,
+      "lat": 21.835197,
+      "lon": -78.737029
+    },
+    {
+      "province": "Cienfuegos",
+      "street": "",
+      "change": "opened",
+      "way": 1456172459,
+      "lat": 22.409679,
+      "lon": -79.967429
+    },
+    {
+      "province": "Cienfuegos",
+      "street": "4ta del oeste",
       "change": "oneWay",
-      "way": 1377288840,
-      "lat": 23.117134,
-      "lon": -82.384519
+      "way": 97348073,
+      "lat": 22.390115,
+      "lon": -79.960106
+    },
+    {
+      "province": "Cienfuegos",
+      "street": "Rafael Tristá",
+      "change": "oneWay",
+      "way": 265660273,
+      "lat": 22.405763,
+      "lon": -79.966011
+    },
+    {
+      "province": "Las Tunas",
+      "street": "",
+      "change": "closed",
+      "way": 1027633681,
+      "lat": 20.830959,
+      "lon": -77.578108
+    },
+    {
+      "province": "Las Tunas",
+      "street": "",
+      "change": "closed",
+      "way": 917060111,
+      "lat": 20.840506,
+      "lon": -77.579354
+    },
+    {
+      "province": "Las Tunas",
+      "street": "Calle 82",
+      "change": "oneWay",
+      "way": 200021440,
+      "lat": 20.944189,
+      "lon": -76.937916
+    },
+    {
+      "province": "Las Tunas",
+      "street": "Hospital",
+      "change": "oneWay",
+      "way": 567997502,
+      "lat": 20.945208,
+      "lon": -76.93195
+    },
+    {
+      "province": "Matanzas",
+      "street": "3-202, Carretera Jovellanos - Jagüey Grande",
+      "change": "twoWay",
+      "way": 1147714184,
+      "lat": 22.541489,
+      "lon": -81.186953
+    },
+    {
+      "province": "Mayabeque",
+      "street": "15",
+      "change": "closed",
+      "way": 1121053462,
+      "lat": 23.129795,
+      "lon": -81.949112
+    },
+    {
+      "province": "Mayabeque",
+      "street": "8",
+      "change": "closed",
+      "way": 1049231427,
+      "lat": 23.128985,
+      "lon": -81.946923
+    },
+    {
+      "province": "Mayabeque",
+      "street": "9",
+      "change": "closed",
+      "way": 134148621,
+      "lat": 23.131405,
+      "lon": -81.94368
     }
   ]
 }
