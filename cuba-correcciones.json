@@ -248,6 +248,24 @@
       "sentido": "doble sentido",
       "clase": "service",
       "confirmado": "2026-12-29"
+    },
+    {
+      "way": 50424299,
+      "calle": "Calle 26",
+      "tramo": "de Avenida 39 a Calle 28 (Melena del Sur, Mayabeque)",
+      "desde_nodo": 653095204,
+      "hasta_nodo": 640900930,
+      "sentido": "un sentido",
+      "nota": "Sin confirmar: era de un sentido desde 2019 y OpenStreetMap la puso doble el 2026-12-29. Se queda como estaba hasta que lo diga alguien de allí."
+    },
+    {
+      "way": 125658708,
+      "calle": "Calle 28",
+      "tramo": "de Calle 26 a Avenida 39 (Melena del Sur, Mayabeque)",
+      "desde_nodo": 640900930,
+      "hasta_nodo": 640898443,
+      "sentido": "un sentido",
+      "nota": "Sin confirmar: era de un sentido desde 2019 y OpenStreetMap la puso doble el 2026-12-29. Se queda como estaba hasta que lo diga alguien de allí."
     }
   ],
   "controles": [
@@ -490,6 +508,42 @@
         -77.574421
       ],
       "max_m": 80
+    },
+    {
+      "nombre": "Calle 26 de Melena del Sur, de Avenida 39 hacia 37",
+      "desde": [
+        22.789,
+        -82.15087
+      ],
+      "hasta": [
+        22.7896,
+        -82.15102
+      ],
+      "max_m": 150
+    },
+    {
+      "nombre": "Calle 26 de Melena del Sur, de Avenida 37 hacia 39 (prohibido)",
+      "desde": [
+        22.7896,
+        -82.15102
+      ],
+      "hasta": [
+        22.789,
+        -82.15087
+      ],
+      "min_m": 250
+    },
+    {
+      "nombre": "Calle 28 de Melena del Sur, de Avenida 39 hacia 37 (prohibido)",
+      "desde": [
+        22.7887,
+        -82.15135
+      ],
+      "hasta": [
+        22.7893,
+        -82.15151
+      ],
+      "min_m": 250
     }
   ]
 }
